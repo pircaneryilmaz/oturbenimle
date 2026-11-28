@@ -2617,7 +2617,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 15000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 45000)) removeOpenWorldPlayer(pid);
                     });
                     syncCampfireCircleLayout();
                 })
@@ -2801,7 +2801,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 15000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 45000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_move' }, ({ payload }) => {
@@ -2855,7 +2855,7 @@
             owRetrackTimer = setTimeout(() => {
                 owRetrackTimer = null;
                 try { if (openWorldChannel && (state.theme === 'campfire' || state.beachMulti)) openWorldChannel.track(owPayload()); } catch (e) {}
-            }, 1500);
+            }, 10000);
         }
 
         function enterBeachMulti(shard = 1) {
@@ -2909,7 +2909,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 15000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 45000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_move' }, ({ payload }) => {
@@ -3006,11 +3006,11 @@
                     const pres = new Set(Object.values(openWorldChannel.presenceState()).flat().map((u) => u && u.id));
                     Object.keys(state.owPlayers).forEach((pid) => {
                         const op = state.owPlayers[pid];
-                        if (pid !== CLIENT_ID && !pres.has(pid) && Date.now() - (op.lastSeen || 0) > 20000) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !pres.has(pid) && Date.now() - (op.lastSeen || 0) > 60000) removeOpenWorldPlayer(pid);
                     });
                 }
             } catch (e) {}
-        }, 5000);
+        }, 20000);
         function owAutoSit() {
             if (state.mySit >= 0 || !state.owPlayers[CLIENT_ID]) return;
             if (!(state.theme === 'campfire' && !state.cfPrivateMode)) return;
