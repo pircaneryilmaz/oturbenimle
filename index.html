@@ -2098,8 +2098,10 @@
             const existing = state.owPlayers[playerData.id];
             if (existing) {
                 existing.lastSeen = Date.now();
-                if (typeof playerData.x === 'number') existing.targetX = playerData.x;
-                if (typeof playerData.z === 'number') existing.targetZ = playerData.z;
+                // Kampta yerleri her ekran kendi çemberinden hesaplar; gelen konumu yok say
+                const cfLayout = state.theme === 'campfire' && !state.cfPrivateMode;
+                if (!cfLayout && typeof playerData.x === 'number') existing.targetX = playerData.x;
+                if (!cfLayout && typeof playerData.z === 'number') existing.targetZ = playerData.z;
                 if (typeof playerData.isDancing === 'boolean') existing.isDancing = playerData.isDancing;
                 if (typeof playerData.seated === 'boolean') existing.seated = playerData.seated;
                 if (typeof playerData.seat === 'number' && (playerData.seat !== existing.seat || existing.legacy)) {
