@@ -274,16 +274,9 @@
                 modChannel = sb.channel('private_oturbenimle_mod', { config: { private: true, broadcast: { ack: true } } });
                 modChannel.subscribe((st) => { if (st === 'SUBSCRIBED') { modReady = true; setStatus('🟢 Canlı moderasyon kanalı aktif.'); } });
             }
-            if (presenceChannel) sb.removeChannel(presenceChannel);
-            presenceChannel = sb.channel('private_oturbenimle_online', {
-                config: { private: true, presence: { key: 'admin_monitor_' + Date.now() } }
-            });
-            presenceChannel
-                .on('presence', { event: 'sync' }, syncUsers)
-                .on('presence', { event: 'join' }, syncUsers)
-                .on('presence', { event: 'leave' }, syncUsers)
-                .subscribe((st) => { if (st === 'SUBSCRIBED') syncUsers(); });
-            setInterval(syncUsers, 4000);
+            // Online liste artık Realtime presence yerine veritabanından (admin_online_list)
+            syncUsers();
+            setInterval(syncUsers, 10000);
         }
 
         async function sendMod(eventName, payload) {
@@ -302,13 +295,12 @@
         });
         document.getElementById('broadcast-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-broadcast').click(); });
 
-        function syncUsers() {
-            if (!presenceChannel) return;
-            const pState = presenceChannel.presenceState();
-            onlineUsers = Object.entries(pState)
-                .filter(([key]) => !key.startsWith('admin_monitor_'))
-                .map(([key, arr]) => { const f = (arr && arr[0]) || {}; return { ...f, id: String(f.id || key || '').trim() }; })
-                .filter((u) => u.id);
+        async function syncUsers() {
+            try {
+                const { data, error } = await sb.rpc('admin_online_list');
+                if (error || !Array.isArray(data)) return;
+                onlineUsers = data.map((u) => ({ id: String(u.id || '').trim(), name: u.name || 'Misafir', theme: u.theme, room: u.room, joinedAt: u.joined_at })).filter((u) => u.id);
+            } catch (e) { return; }
             document.getElementById('stat-online').textContent = onlineUsers.length;
             renderLive();
         }
