@@ -3132,7 +3132,7 @@
                     }, 300);
                 }
                 // lobiye dönüş kendi konum güncellemesini ~7 sn sonra yapar; ondan sonra çevrimiçiden düş
-                setTimeout(() => { try { if (idleOut && globalPresenceChannel) globalPresenceChannel.untrack(); } catch (e) {} }, 9000);
+                setTimeout(() => { try { if (idleOut) { onlineLeft = true; sbClient.rpc('online_leave', { p_id: CLIENT_ID }); } } catch (e) {} }, 9000);
             }, 30000);
         })();
 
@@ -3575,26 +3575,10 @@
         let lastPresenceTrackAt = 0;
         let pendingPresenceTheme = null;
         function updatePresenceLocation(themeId) {
-            if (!globalPresenceChannel) return;
-            pendingPresenceTheme = themeId || state.theme;
+            onlineLeft = false;
             if (presenceTrackTimer) return;
-            const wait = Math.max(0, 7000 - (Date.now() - lastPresenceTrackAt));
-            presenceTrackTimer = setTimeout(() => {
-                presenceTrackTimer = null;
-                lastPresenceTrackAt = Date.now();
-                try {
-                    if (!globalPresenceChannel) return;
-                    globalPresenceChannel.track({
-                        id: CLIENT_ID,
-                        name: state.playerName || 'Misafir',
-                        theme: pendingPresenceTheme || state.theme,
-                        room: currentRoomForPresence(),
-                        joinedAt: new Date().toISOString()
-                    });
-                } catch (err) {
-                    console.warn('Presence güncellenemedi:', err);
-                }
-            }, wait);
+            const wait = Math.max(1500, 7000 - (Date.now() - lastPresenceTrackAt));
+            presenceTrackTimer = setTimeout(() => { presenceTrackTimer = null; lastPresenceTrackAt = Date.now(); onlinePing(); }, wait);
         }
 
         // --- Moderasyon kanalı: sadece yönetici gönderebilir (Supabase politikası ile korunur) ---
@@ -3782,56 +3766,29 @@
             }, delay);
         }
 
-        function initOnlineCounter() {
-            if (!sbClient) return;
+        let onlinePingBusy = false, onlineLeft = false;
+        async function onlinePing() {
+            if (!sbClient || onlinePingBusy) return;
+            onlinePingBusy = true;
             try {
-                globalPresenceChannel = sbClient.channel('private_oturbenimle_online', {
-                    config: { private: true, presence: { key: CLIENT_ID } }
-                });
-
-                const syncCount = () => {
-                    if (!globalPresenceChannel) return;
-                    const pState = globalPresenceChannel.presenceState();
-                    activeUsersMap = {};
-                    Object.entries(pState).forEach(([key, arr]) => {
-                        if (key.startsWith('admin_monitor_')) return;
-                        if (arr && arr.length > 0) activeUsersMap[key] = arr[0];
-                    });
-                    const count = Math.max(1, Object.keys(activeUsersMap).length);
-                    document.getElementById('online-count-badge').textContent = `${count} kişi çevrimiçi`;
-                    if (!document.getElementById('lobby-modal').classList.contains('hidden')) {
-                        renderThemeCards();
-                    }
-                    const sortedKeys = Object.keys(activeUsersMap).sort();
-                    const isLeader = sortedKeys.length > 0 && sortedKeys[0] === CLIENT_ID;
-                    recordAnonymousSiteStats(count, isLeader);
-                };
-
-                globalPresenceChannel
-                    .on('presence', { event: 'sync' }, syncCount)
-                    .on('presence', { event: 'join' }, syncCount)
-                    .on('presence', { event: 'leave' }, syncCount)
-                    .subscribe(async (status) => {
-                        if (status === 'SUBSCRIBED') {
-                            onlineRetryCount = 0;
-                            lastPresenceTrackAt = Date.now();
-                            await globalPresenceChannel.track({
-                                id: CLIENT_ID,
-                                name: state.playerName || 'Misafir',
-                                theme: state.theme,
-                                room: currentRoomForPresence(),
-                                joinedAt: new Date().toISOString()
-                            });
-                            syncCount();
-                        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                            scheduleOnlineCounterRetry();
-                        }
-                    });
-
-                if (!onlineSyncTimer) onlineSyncTimer = setInterval(syncCount, 5000);
-            } catch (err) {
-                console.warn('Presence devre dışı:', err);
-            }
+                const theme = onlineLeft ? null : (state.theme || 'lobby');
+                const { data, error } = await sbClient.rpc('online_ping', { p_id: onlineLeft ? null : CLIENT_ID, p_theme: theme, p_room: currentRoomForPresence() });
+                if (error || !Array.isArray(data)) return;
+                activeUsersMap = {};
+                let i = 0;
+                data.forEach((r) => { for (let k = 0; k < Number(r.n || 0); k++) activeUsersMap['u' + (i++)] = { theme: r.theme, room: r.room }; });
+                const count = Math.max(1, i);
+                document.getElementById('online-count-badge').textContent = `${count} kişi çevrimiçi`;
+                if (!document.getElementById('lobby-modal').classList.contains('hidden')) renderThemeCards();
+                recordAnonymousSiteStats(count, Math.random() < 1 / count);
+            } catch (e) {} finally { onlinePingBusy = false; }
+        }
+        // Realtime yerine hafif veritabanı sayacı: 30 sn'de bir sessiz ping
+        function initOnlineCounter() {
+            if (!sbClient || onlineSyncTimer) return;
+            onlinePing();
+            onlineSyncTimer = setInterval(() => { if (document.visibilityState !== 'hidden') onlinePing(); }, 30000);
+            window.addEventListener('pagehide', () => { try { sbClient.rpc('online_leave', { p_id: CLIENT_ID }); } catch (e) {} });
         }
 
         let matchInfoTimer = null;
