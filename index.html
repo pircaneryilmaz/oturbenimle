@@ -4595,6 +4595,7 @@
             wrap.className = 'flex flex-wrap gap-1 mt-1.5';
             for (let r = 1; r <= maxRoom; r++) {
                 const n = rooms[r] || 0;
+                if (!n && !(allFull && r === maxRoom)) continue;
                 const full = n >= ROOM_CAPACITY;
                 const chip = document.createElement('span');
                 const selected = state.theme === themeId && state.preferredShard === r;
