@@ -2201,7 +2201,6 @@
         function handlePlayerInteractionClick(playerId) {
             const target = state.owPlayers[playerId];
             if (!target || target.isMe) return;
-            if (state.isAdminMode) openAdminSheet(playerId, target.name);
 
             if ((state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club') {
                 state.cfSelectedPlayerId = playerId;
@@ -5819,7 +5818,7 @@
         function announceMyDecor(ask = true) {
             if (!modChannel || !state.playerName) return;
             const d = myDecor();
-            if (d) { setDecor(state.playerName, d); modChannel.send({ type: 'broadcast', event: 'decor_sync', payload: { name: state.playerName, decor: d } }); }
+            if (d) { setDecor(state.playerName, d); const pub = d.label === 'Admin' ? { label: null, icon: d.icon || null } : d; modChannel.send({ type: 'broadcast', event: 'decor_sync', payload: { name: state.playerName, decor: pub } }); }
             if (ask && !decorRequested) { decorRequested = true; modChannel.send({ type: 'broadcast', event: 'decor_request', payload: {} }); }
         }
         function decorateCrownBadge(badge) {
