@@ -232,10 +232,11 @@
 
         #mobile-joystick-zone {
             position: fixed;
-            left: 12px;
+            left: 10px;
             bottom: 300px;
-            width: 108px;
-            height: 108px;
+            width: 78px;
+            height: 78px;
+            opacity: 0.8;
             border-radius: 9999px;
             background: rgba(15, 23, 42, 0.62);
             border: 3px solid rgba(251, 191, 36, 0.85);
@@ -253,11 +254,11 @@
 
         #mobile-joystick-zone .joy-label {
             position: absolute;
-            top: -26px;
+            top: -20px;
             left: 50%;
             transform: translateX(-50%);
             white-space: nowrap;
-            font-size: 12px;
+            font-size: 10px;
             font-weight: 800;
             color: #fde68a;
             background: rgba(15, 23, 42, 0.85);
@@ -271,12 +272,12 @@
             inset: 6px;
             pointer-events: none;
             color: rgba(253, 230, 138, 0.7);
-            font-size: 13px;
+            font-size: 9px;
         }
         #mobile-joystick-zone .joy-arrows span { position: absolute; }
         #mobile-joystick-knob {
-            width: 50px;
-            height: 50px;
+            width: 32px;
+            height: 32px;
             border-radius: 9999px;
             background: rgba(245, 158, 11, 0.92);
             border: 2px solid #fef3c7;
@@ -318,11 +319,11 @@
 
     <!-- Gece Kulübü Mobil Joystick -->
     <div id="mobile-joystick-zone" class="hidden">
-        <span class="joy-label">👆 Sürükle, hareket et</span>
+        <span class="joy-label">👆 Hareket et</span>
         <div class="joy-arrows"><span style="top:0;left:50%;transform:translateX(-50%)">▲</span><span style="bottom:0;left:50%;transform:translateX(-50%)">▼</span><span style="left:0;top:50%;transform:translateY(-50%)">◀</span><span style="right:0;top:50%;transform:translateY(-50%)">▶</span></div>
         <div id="mobile-joystick-knob"></div>
     </div>
-    <button type="button" id="btn-ow-sit" class="hidden" style="position:fixed;left:132px;bottom:330px;z-index:30;padding:10px 16px;border-radius:999px;border:2px solid #fef3c7;background:#16a34a;color:#fff;font-weight:800;font-size:15px;box-shadow:0 4px 18px rgba(22,163,74,.5);cursor:pointer"><span id="ow-sit-label">🪑 Otur</span></button>
+    <button type="button" id="btn-ow-sit" class="hidden" style="position:fixed;left:96px;bottom:322px;z-index:30;padding:5px 10px;border-radius:999px;border:1px solid #fef3c7;background:#16a34a;color:#fff;font-weight:700;font-size:12px;opacity:.9;box-shadow:0 4px 18px rgba(22,163,74,.5);cursor:pointer"><span id="ow-sit-label">🪑 Otur</span></button>
 
     <!-- Karşılıklı Onay Penceresi (Kamp Ateşi baş başa daveti) -->
     <div id="ow-consent-banner" class="hidden fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-30 glass-panel border-amber-500/80 px-3.5 py-2.5 flex items-center gap-3 shadow-lg">
@@ -2969,6 +2970,23 @@
         }
         document.getElementById('btn-ow-sit').addEventListener('click', owSitToggle);
 
+        // Kamp ateşinde 4-5 dakikada bir küçük hatırlatma
+        (function campfireNudges() {
+            const msgs = ['🍖 Etler yanıyor! Biri mangalı yellesin', '🪵 Ateş sönmeye başladı, biri odun atsın', '🍖 Mangal sönüyor, biri yellesin mi?', '🔥 Ateş azaldı, odun atan bir kahraman lazım'];
+            let i = Math.floor(Math.random() * msgs.length);
+            const tick = () => {
+                setTimeout(() => {
+                    try {
+                        if (state.theme === 'campfire' && !state.cfPrivateMode && state.owPlayers[CLIENT_ID]) {
+                            appendChatMessage('', msgs[i++ % msgs.length], false, true);
+                        }
+                    } catch (e) {}
+                    tick();
+                }, (240 + Math.random() * 60) * 1000);
+            };
+            tick();
+        })();
+
         // Kamp ateşinde serbest yürüme
         function campfireWalkStep(dt, t) {
             if (state.cfPrivateMode || !state.owPlayers[CLIENT_ID]) return;
@@ -3096,7 +3114,7 @@
             const zone = document.getElementById('mobile-joystick-zone');
             const knob = document.getElementById('mobile-joystick-knob');
             let dragging = false;
-            const maxRadius = 32;
+            const maxRadius = 24;
 
             const updateJoystick = (clientX, clientY) => {
                 const rect = zone.getBoundingClientRect();
