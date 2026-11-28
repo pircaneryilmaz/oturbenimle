@@ -5882,8 +5882,11 @@
                 if (!home.set || dragging || Date.now() - lastTouch < 4000) return;
                 const me = state.owPlayers && state.owPlayers[CLIENT_ID];
                 if (me && ((state.theme === 'campfire' && !state.cfPrivateMode) || (state.theme === 'beach' && state.beachMulti))) {
-                    const off = home.pos.clone().sub(home.target).multiplyScalar(1.35);
-                    const tgt = new THREE.Vector3(me.x, 0.9, me.z);
+                    const isCamp = state.theme === 'campfire';
+                    const off = home.pos.clone().sub(home.target).multiplyScalar(isCamp ? 1.6 : 1.35);
+                    // Kampta herkes oturduğu için kamera tüm çemberi gösterir; sadece işemeye/mangala gidince kişiyi takip eder
+                    const away = me.awayUntil && me.awayUntil > Date.now();
+                    const tgt = (isCamp && !away) ? new THREE.Vector3(0, 0.9, 0) : new THREE.Vector3(me.x, 0.9, me.z);
                     camera.position.lerp(tgt.clone().add(off), 0.06);
                     controls.target.lerp(tgt, 0.06);
                     controls.update();
