@@ -2603,8 +2603,8 @@
                     const pState = openWorldChannel.presenceState();
                     if (!roomChecked) {
                         roomChecked = true;
-                        const others = Object.values(pState).flat().filter((u) => u && u.id && u.id !== CLIENT_ID).length;
-                        if (others >= ROOM_CAPACITY && shard < 30) { appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true); enterCampfireGroup(shard + 1); return; }
+                        const others = Object.values(pState).flat().filter((u) => u && u.id && u.id !== CLIENT_ID && !u.adm).length;
+                        if (!state.isAdminMode && others >= ROOM_CAPACITY && shard < 30) { appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true); enterCampfireGroup(shard + 1); return; }
                         setTimeout(owAutoSit, 700);
                         if (shard > 1) {
                             document.getElementById('hud-theme-name').textContent += ` • Oda ${shard}`;
@@ -2788,8 +2788,8 @@
                     const pState = openWorldChannel.presenceState();
                     if (!roomChecked) {
                         roomChecked = true;
-                        const others = Object.values(pState).flat().filter((u) => u && u.id && u.id !== CLIENT_ID).length;
-                        if (others >= ROOM_CAPACITY && shard < 30) { appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true); enterClubMulti(shard + 1); return; }
+                        const others = Object.values(pState).flat().filter((u) => u && u.id && u.id !== CLIENT_ID && !u.adm).length;
+                        if (!state.isAdminMode && others >= ROOM_CAPACITY && shard < 30) { appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true); enterClubMulti(shard + 1); return; }
                         if (shard > 1) {
                             document.getElementById('hud-theme-name').textContent += ` • Oda ${shard}`;
                         }
@@ -2822,7 +2822,8 @@
                             profileIndex: state.profileIndex,
                             x: state.owPos.x,
                             z: state.owPos.z,
-                            isDancing: state.clubDancing
+                            isDancing: state.clubDancing,
+                            adm: Boolean(state.isAdminMode)
                         });
                     }
                 });
@@ -2839,7 +2840,8 @@
                 z: Number(state.owPos.z.toFixed(2)),
                 isDancing: Boolean(state.clubDancing),
                 seat: state.mySit,
-                seated: state.mySit >= 0
+                seated: state.mySit >= 0,
+                adm: Boolean(state.isAdminMode)
             };
         }
         function owBroadcastMe() {
@@ -2896,8 +2898,8 @@
                     const pState = openWorldChannel.presenceState();
                     if (!roomChecked) {
                         roomChecked = true;
-                        const others = Object.values(pState).flat().filter((u) => u && u.id && u.id !== CLIENT_ID).length;
-                        if (others >= ROOM_CAPACITY && shard < 30) { appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true); enterBeachMulti(shard + 1); return; }
+                        const others = Object.values(pState).flat().filter((u) => u && u.id && u.id !== CLIENT_ID && !u.adm).length;
+                        if (!state.isAdminMode && others >= ROOM_CAPACITY && shard < 30) { appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true); enterBeachMulti(shard + 1); return; }
                         if (shard > 1) document.getElementById('hud-theme-name').textContent += ` • Oda ${shard}`;
                     }
                     const presentIds = new Set();
@@ -3065,6 +3067,35 @@
             av.tX = av.homeX; av.tZ = av.homeZ;
             if (roomChannel) roomChannel.send({ type: 'broadcast', event: 'pair_move', payload: { senderId: CLIENT_ID, seatIdx: state.mySeatIndex, x: av.homeX, z: av.homeZ } });
         });
+
+
+        // ---- 10 dk hareketsiz kalanı odadan çıkar, çevrimiçi sayısından düş ----
+        (function initAfkKick() {
+            const LIMIT = 10 * 60 * 1000;
+            let last = Date.now();
+            let idleOut = false;
+            const bump = () => {
+                last = Date.now();
+                if (idleOut) {
+                    idleOut = false;
+                    try { updatePresenceLocation(state.theme || 'lobby'); } catch (e) {}
+                }
+            };
+            ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => window.addEventListener(ev, bump, { passive: true, capture: true }));
+            setInterval(() => {
+                if (idleOut || Date.now() - last < LIMIT) return;
+                idleOut = true;
+                const inRoom = !document.getElementById('bottom-chat-bar').classList.contains('hidden');
+                if (inRoom) {
+                    try { document.getElementById('btn-open-lobby').click(); } catch (e) {}
+                    setTimeout(() => {
+                        try { triggerAdminWarningModal('10 dakikadır hareketsiz olduğun için odadan çıkarıldın. Tekrar katılabilirsin.', 5); } catch (e) {}
+                    }, 300);
+                }
+                // lobiye dönüş kendi konum güncellemesini ~7 sn sonra yapar; ondan sonra çevrimiçiden düş
+                setTimeout(() => { try { if (idleOut && globalPresenceChannel) globalPresenceChannel.untrack(); } catch (e) {} }, 9000);
+            }, 30000);
+        })();
 
         // Kamp ateşinde 4-5 dakikada bir küçük hatırlatma
         (function campfireNudges() {
