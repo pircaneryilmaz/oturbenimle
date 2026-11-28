@@ -4667,7 +4667,6 @@
 
         // Lobide Kamp Ateşi / Gece Kulübü için "Oda 1 · 15/15 DOLU · Oda 2 · 3/15" göstergesi
         function buildRoomChips(themeId, selectCard) {
-            return null; // oda kutuları kaldırıldı
             const rooms = {};
             Object.values(activeUsersMap).forEach((u) => {
                 if (u && u.theme === themeId && Number(u.room) > 0) rooms[u.room] = (rooms[u.room] || 0) + 1;
@@ -4677,6 +4676,7 @@
             const allFull = Array.from({ length: maxRoom }, (_, i) => (rooms[i + 1] || 0) >= ROOM_CAPACITY).every(Boolean);
             if (allFull) maxRoom += 1;
             if (!used.length) return null; // kimse yokken sade kalsın
+            if (!Object.values(rooms).some((n) => n >= 13)) return null; // oda 13/15 olana kadar gösterme
             const wrap = document.createElement('div');
             wrap.className = 'flex flex-wrap gap-1 mt-1.5';
             for (let r = 1; r <= maxRoom; r++) {
