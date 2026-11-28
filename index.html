@@ -715,7 +715,8 @@
         // ---- Küfür filtresi (v2): kelime bazlı eşleşme, "sıkıldım", "oynayarak", "boks" gibi masum kelimeleri engellemez ----
         const PF_COLLAPSE = (w) => w.replace(/(.)\1+/g, '$1');
         // Kelimenin içinde geçmesi bile yeterli olan, masum anlamı olmayan uzun kökler
-        const PF_STRONG = ['orospu','orspu','pezevenk','siktir','ziktir','amcik','kahpe','fahise','surtuk','kaltak',
+        const PF_STRONG = ['vajina','penis','yarrak','yarrag','sexting','cinsel','sex','amcik',
+            'orospu','orspu','pezevenk','siktir','ziktir','amcik','kahpe','fahise','surtuk','kaltak',
             'gavat','yavsak','gotveren','götveren','aminakoy','aminoglu','sikerim','sikeyim','sikecem','sikicem',
             // Hakaretler: kelimenin içinde geçse bile yakalanır ("salaksın", "aptallar", "salaksınsahil")
             'salak','aptal','gerizekali','dangalak','ahmak','embesil','serefsiz','haysiyetsiz','oglanci',
@@ -760,7 +761,7 @@
 
         // ---- Takma ad ek filtresi: cinsel, şiddet içeren ve türetilmiş adlar ----
         // Boşluklu (s i k i c i), noktalı (s.i.k), rakamlı (s1k1c1, p0rn) yazımlar da yakalanır.
-        const NICK_BAN_SUBSTR = ['pompaci', 'cakici', 'porn', 'sex', 'amcik', 'amcig', 'amcuk', 'sikici', 'siken', 'sikis',
+        const NICK_BAN_SUBSTR = ['pompaci', 'cakici', 'porn', 'sex', 'seks', 'cinsel', 'penis', 'yarrak', 'yarak', 'yarag', 'vajina', 'vajen', 'apo', 'amcik', 'amcig', 'amcuk', 'sikici', 'siken', 'sikis',
             'katil', 'katliam', 'cinayet', 'tecavuz', 'intihar', 'terorist', 'killer', 'murder'];
         const NICK_GOT_SAFE = ['gotik', 'gotham', 'gotze', 'gotti'];
         // Takma adda sonucu 42 veya 31 çıkan matematik işlemleri (40+2, 6x7, 84/2, 50-8, 2*20+2 ...)
