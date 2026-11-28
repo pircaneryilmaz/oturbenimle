@@ -2090,6 +2090,7 @@
             if (!playerData || !playerData.id) return;
             const existing = state.owPlayers[playerData.id];
             if (existing) {
+                existing.lastSeen = Date.now();
                 if (typeof playerData.x === 'number') existing.targetX = playerData.x;
                 if (typeof playerData.z === 'number') existing.targetZ = playerData.z;
                 if (typeof playerData.isDancing === 'boolean') existing.isDancing = playerData.isDancing;
@@ -2097,6 +2098,12 @@
                 if (typeof playerData.seat === 'number' && (playerData.seat !== existing.seat || existing.legacy)) {
                     existing.legacy = false;
                     existing.seat = playerData.seat;
+                    // Aynı sandalyeye iki kişi oturduysa küçük kimlikli kalır, diğeri boş sandalyeye geçer
+                    if (state.mySit >= 0 && playerData.seat === state.mySit && state.theme === 'campfire' && String(playerData.id) < String(CLIENT_ID)) {
+                        const meP = state.owPlayers[CLIENT_ID];
+                        state.mySit = -1; if (meP) { meP.seat = -1; meP.seated = false; }
+                        setTimeout(() => { try { owAutoSit(); } catch (e) {} }, 50);
+                    }
                     if (state.theme === 'campfire' && !state.cfPrivateMode) syncCampfireCircleLayout();
                 }
                 return;
@@ -2153,6 +2160,7 @@
                 seat: typeof playerData.seat === 'number' ? playerData.seat : -1,
                 legacy: typeof playerData.seat !== 'number' && !isMe,
                 seated: Boolean(playerData.seated),
+                lastSeen: Date.now(),
                 isMe
             };
 
@@ -2595,7 +2603,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 15000)) removeOpenWorldPlayer(pid);
                     });
                     syncCampfireCircleLayout();
                 })
@@ -2776,7 +2784,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 15000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_move' }, ({ payload }) => {
@@ -2882,7 +2890,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 15000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_move' }, ({ payload }) => {
@@ -2971,6 +2979,20 @@
             owBroadcastMe(); updateOwSitButton(true);
         }
         document.getElementById('btn-ow-sit').addEventListener('click', owSitToggle);
+        // Her 5 sn'de konumumu tekrar gönder: kimse ekrandan silinmesin
+        setInterval(() => {
+            try {
+                if (!openWorldChannel || !state.owPlayers[CLIENT_ID]) return;
+                if ((state.theme === 'campfire' && !state.cfPrivateMode) || state.beachMulti || state.theme === 'club') {
+                    openWorldChannel.send({ type: 'broadcast', event: 'ow_move', payload: owPayload() });
+                    const pres = new Set(Object.values(openWorldChannel.presenceState()).flat().map((u) => u && u.id));
+                    Object.keys(state.owPlayers).forEach((pid) => {
+                        const op = state.owPlayers[pid];
+                        if (pid !== CLIENT_ID && !pres.has(pid) && Date.now() - (op.lastSeen || 0) > 20000) removeOpenWorldPlayer(pid);
+                    });
+                }
+            } catch (e) {}
+        }, 5000);
         function owAutoSit() {
             if (state.mySit >= 0 || !state.owPlayers[CLIENT_ID]) return;
             if (!(state.theme === 'campfire' && !state.cfPrivateMode)) return;
