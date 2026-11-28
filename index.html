@@ -456,6 +456,10 @@
                     </button>
 
 
+                    <button type="button" id="btn-pee" class="hidden pixel-btn bg-yellow-500 hover:bg-yellow-400 text-slate-900 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5">
+                        <span>🌲</span>
+                        <span class="pixel-title text-xs">İşemeye Git</span>
+                    </button>
                     <button type="button" id="btn-throw-wood" class="hidden pixel-btn bg-orange-600 hover:bg-orange-500 text-white px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5">
                         <span>🪵</span>
                         <span class="pixel-title text-xs">Odun At</span>
@@ -919,7 +923,7 @@
                 id: 'beach',
                 name: 'Sahilde Bank',
                 icon: '🌊',
-                desc: 'Herkes sahilde: gez, boş banka otur, martılara simit at',
+                desc: 'Kız Kulesi manzarası, deniz meltemi ve martılar',
                 skyColor: 0xf2995e,
                 fogColor: 0xe58a64,
                 ambientLight: 0xffd2a8,
@@ -1615,8 +1619,11 @@
             Object.values(state.owPlayers).forEach((p) => {
                 if (typeof p.seat === 'number' && p.seat >= 0) {
                     const sp = cfSeatPos(p.seat % N, N);
-                    p.targetX = sp.x; p.targetZ = sp.z; p.homeX = sp.x; p.homeZ = sp.z;
-                    if (p.isMe) { state.owPos.x = sp.x; state.owPos.z = sp.z; }
+                    p.homeX = sp.x; p.homeZ = sp.z;
+                    if (!(p.awayUntil && p.awayUntil > Date.now())) {
+                        p.targetX = sp.x; p.targetZ = sp.z;
+                        if (p.isMe) { state.owPos.x = sp.x; state.owPos.z = sp.z; }
+                    }
                 }
             });
         }
@@ -1969,9 +1976,10 @@
             document.getElementById('cf-player-bar').classList.add('hidden');
             document.getElementById('ow-consent-banner').classList.add('hidden');
 
+            document.getElementById('btn-pee').classList.add('hidden');
             if (themeId === 'campfire') {
                 buildCampfireScene();
-                if (!state.cfPrivateMode && state.mySeatIndex !== -1) joyZone.classList.remove('hidden');
+                if (state.mySeatIndex !== -1 && !state.cfPrivateMode) document.getElementById('btn-pee').classList.remove('hidden');
                 if (state.mySeatIndex !== -1) {
                     woodBtn.classList.remove('hidden');
                 document.getElementById('btn-fan-grill').classList.remove('hidden');
@@ -2059,6 +2067,11 @@
 
                     avatarObjects[idx] = {
                         sprite,
+                        labelObj,
+                        homeX: posX,
+                        homeZ: posZ,
+                        tX: posX,
+                        tZ: posZ,
                         baseX: posX,
                         baseY: 1.08,
                         baseZ: posZ,
@@ -2291,6 +2304,7 @@
             document.getElementById('ow-consent-banner').classList.add('hidden');
             document.getElementById('cf-player-bar').classList.add('hidden');
             document.getElementById('btn-throw-wood').classList.add('hidden');
+            document.getElementById('btn-pee').classList.add('hidden');
             document.getElementById('btn-fan-grill').classList.add('hidden');
             document.getElementById('btn-jump-fire').classList.add('hidden');
             document.getElementById('btn-club-dance').classList.add('hidden');
@@ -2502,7 +2516,7 @@
 
                     // Masada partnerle birlikteyken 2 kişilik ortama (Kafe/Sahil) ışınlanınca
                     // ikisi birlikte aynı masayla yeni ortama geçer.
-                    const isPairTheme = (id) => id === 'cafe' && !state.beachMulti;
+                    const isPairTheme = (id) => id === 'cafe' || id === 'beach';
                     const partnerIdx = state.mySeatIndex === 0 ? 1 : 0;
                     const hasPartner = state.mySeatIndex !== -1 && state.seats && state.seats[partnerIdx];
                     if (isPairTheme(state.theme) && isPairTheme(t.id) && hasPartner && roomChannel) {
@@ -2521,7 +2535,6 @@
                     updatePresenceLocation(t.id);
                     if (t.id === 'campfire') enterCampfireGroup();
                     else if (t.id === 'club') enterClubMulti();
-                    else if (t.id === 'beach') enterBeachMulti();
                     else {
                         document.getElementById('lobby-modal').classList.remove('hidden');
                         renderThemeCards();
@@ -2629,6 +2642,9 @@
                         walkPlayerToGrill(payload.id);
                         showOpenWorldBubble(payload.id, 'Mangalı yelledi! 💨');
                     }
+                })
+                .on('broadcast', { event: 'cf_pee' }, ({ payload }) => {
+                    if (payload && payload.id !== CLIENT_ID) walkPlayerToPee(payload.id);
                 })
                 .on('broadcast', { event: 'cf_throw_wood' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
@@ -2939,7 +2955,8 @@
         let owSitLastCheck = 0;
         function updateOwSitButton(force) {
             const btn = document.getElementById('btn-ow-sit');
-            const ok = (state.theme === 'campfire' && !state.cfPrivateMode && state.owPlayers[CLIENT_ID]) || (state.theme === 'beach' && state.beachMulti && state.owPlayers[CLIENT_ID]);
+            if (state.theme === 'beach' && !state.beachMulti) { updatePairSitButton(); return; }
+            const ok = (state.theme === 'beach' && state.beachMulti && state.owPlayers[CLIENT_ID]);
             if (!ok || document.getElementById('bottom-chat-bar').classList.contains('hidden')) { btn.classList.add('hidden'); return; }
             if (!force && performance.now() - owSitLastCheck < 250) return;
             owSitLastCheck = performance.now();
@@ -3007,6 +3024,49 @@
             owBroadcastMe(); updateOwSitButton(true);
         }
 
+
+        // ---- Sahil (1'e 1): joystick ile banktan kalkıp gezme ----
+        let lastPairSend = 0;
+        function beachPairTick(dt) {
+            const zone = document.getElementById('mobile-joystick-zone');
+            if (state.theme !== 'beach' || state.beachMulti) return;
+            const av = state.mySeatIndex !== -1 ? avatarObjects[state.mySeatIndex] : null;
+            const active = Boolean(av) && !document.getElementById('bottom-chat-bar').classList.contains('hidden');
+            zone.classList.toggle('hidden', !active);
+            if (!active) return;
+            let mx = owInput.x, mz = owInput.z;
+            if (owKeys['KeyW'] || owKeys['ArrowUp']) mz -= 1;
+            if (owKeys['KeyS'] || owKeys['ArrowDown']) mz += 1;
+            if (owKeys['KeyA'] || owKeys['ArrowLeft']) mx -= 1;
+            if (owKeys['KeyD'] || owKeys['ArrowRight']) mx += 1;
+            const mag = Math.hypot(mx, mz);
+            if (mag <= 0.05) return;
+            const sp = 3.2 * dt;
+            av.tX = Math.max(-8, Math.min(8, av.tX + (mx / Math.max(1, mag)) * sp));
+            av.tZ = Math.max(-2.6, Math.min(5, av.tZ + (mz / Math.max(1, mag)) * sp));
+            av.baseX = av.tX; av.baseZ = av.tZ;
+            if (roomChannel && performance.now() - lastPairSend > 200) {
+                lastPairSend = performance.now();
+                roomChannel.send({ type: 'broadcast', event: 'pair_move', payload: { senderId: CLIENT_ID, seatIdx: state.mySeatIndex, x: Number(av.tX.toFixed(2)), z: Number(av.tZ.toFixed(2)) } });
+            }
+        }
+        function updatePairSitButton() {
+            const btn = document.getElementById('btn-ow-sit');
+            const av = state.mySeatIndex !== -1 ? avatarObjects[state.mySeatIndex] : null;
+            const away = av && typeof av.homeX === 'number' && Math.hypot(av.tX - av.homeX, av.tZ - av.homeZ) > 0.4;
+            if (!away || document.getElementById('bottom-chat-bar').classList.contains('hidden')) { btn.classList.add('hidden'); return; }
+            btn.classList.remove('hidden');
+            document.getElementById('ow-sit-label').textContent = '🪑 Banka dön';
+            btn.style.background = '#16a34a';
+        }
+        document.getElementById('btn-ow-sit').addEventListener('click', () => {
+            if (state.theme !== 'beach' || state.beachMulti) return;
+            const av = state.mySeatIndex !== -1 ? avatarObjects[state.mySeatIndex] : null;
+            if (!av) return;
+            av.tX = av.homeX; av.tZ = av.homeZ;
+            if (roomChannel) roomChannel.send({ type: 'broadcast', event: 'pair_move', payload: { senderId: CLIENT_ID, seatIdx: state.mySeatIndex, x: av.homeX, z: av.homeZ } });
+        });
+
         // Kamp ateşinde 4-5 dakikada bir küçük hatırlatma
         (function campfireNudges() {
             const msgs = ['🍖 Etler yanıyor! Biri mangalı yellesin', '🪵 Ateş sönmeye başladı, biri odun atsın', '🍖 Mangal sönüyor, biri yellesin mi?', '🔥 Ateş azaldı, odun atan bir kahraman lazım'];
@@ -3026,6 +3086,7 @@
 
         // Kamp ateşinde serbest yürüme
         function campfireWalkStep(dt, t) {
+            return; // kampta herkes oturur, yürüme kapalı
             if (state.cfPrivateMode || !state.owPlayers[CLIENT_ID]) return;
             if (state.cfJumpAnim && state.cfJumpAnim.playerId === CLIENT_ID) return;
             let mx = owInput.x, mz = owInput.z;
@@ -3808,10 +3869,6 @@
                 enterClubMulti(state.preferredShard || 1);
                 return;
             }
-            if (state.theme === 'beach') {
-                enterBeachMulti(state.preferredShard || 1);
-                return;
-            }
 
             if (!sbClient) {
                 enterMatchedRoom('preview_' + Date.now(), 0, null);
@@ -3982,6 +4039,11 @@
                 .on('broadcast', { event: 'cf_jump_fire' }, ({ payload }) => {
                     if (!payload || payload.senderId === CLIENT_ID) return;
                     triggerCampfireFireJump(payload.senderId || payload.id, payload.x, payload.z);
+                })
+                .on('broadcast', { event: 'pair_move' }, ({ payload }) => {
+                    if (!payload || payload.senderId === CLIENT_ID) return;
+                    const pav = avatarObjects[payload.seatIdx];
+                    if (pav && typeof payload.x === 'number') { pav.tX = payload.x; pav.tZ = payload.z; }
                 })
                 .on('broadcast', { event: 'beach_fish' }, ({ payload }) => {
                     if (!payload || payload.senderId === CLIENT_ID) return;
@@ -4583,7 +4645,10 @@
             } else {
                 avatarObjects.forEach((av, idx) => {
                     if (!av || !av.sprite) return;
+                    if (typeof av.tX === 'number') { av.baseX += (av.tX - av.baseX) * 0.2; av.baseZ += (av.tZ - av.baseZ) * 0.2; }
                     av.sprite.position.x = av.baseX;
+                    av.sprite.position.z = av.baseZ;
+                    if (av.labelObj) av.labelObj.position.set(av.baseX, 2.22, av.baseZ);
                     av.sprite.position.y = av.baseY + Math.sin(t * 2.4 + idx) * 0.025;
                     av.sprite.material.rotation = 0;
                 });
@@ -4642,6 +4707,65 @@
         }
 
         // Mangalı yelle: sandalyeden kalk, mangala yürü, yelle, yerine dön
+
+        // ---- Kamp: İşemeye git (ağaçların arkasına gider, 4-5 sn sonra döner) ----
+        function walkPlayerToPee(playerId) {
+            const p = state.owPlayers[playerId];
+            if (!p) return;
+            const homeX = typeof p.homeX === 'number' ? p.homeX : p.x;
+            const homeZ = typeof p.homeZ === 'number' ? p.homeZ : p.z;
+            const side = homeX < 0 ? -1 : 1;
+            const spotX = side * (5.2 + Math.random() * 0.6);
+            const spotZ = -3.2 - Math.random() * 0.8;
+            p.awayUntil = Date.now() + 7600;
+            p.targetX = spotX; p.targetZ = spotZ;
+            showOpenWorldBubble(playerId, 'Bi dakka geliyorum 🌲');
+            setTimeout(() => {
+                if (!state.owPlayers[playerId] || state.theme !== 'campfire') return;
+                const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 });
+                const drops = [];
+                for (let i = 0; i < 7; i++) {
+                    const d = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), mat);
+                    tableGroup.add(d); drops.push(d);
+                }
+                const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0xeab308, transparent: true, opacity: 0.7 }));
+                puddle.rotation.x = -Math.PI / 2;
+                tableGroup.add(puddle);
+                const t0 = performance.now();
+                const iv = setInterval(() => {
+                    const pp = state.owPlayers[playerId];
+                    const el = (performance.now() - t0) / 1000;
+                    if (!pp || el > 3.4 || state.theme !== 'campfire') {
+                        clearInterval(iv);
+                        drops.forEach((d) => tableGroup.remove(d));
+                        setTimeout(() => tableGroup.remove(puddle), 2500);
+                        return;
+                    }
+                    const sx = pp.x + side * 0.28, sy = 0.62, sz = pp.z + 0.05;
+                    drops.forEach((d, i) => {
+                        const k = ((el * 2.2) + i / drops.length) % 1;
+                        d.position.set(sx + side * k * 0.45, sy - k * k * 0.6, sz);
+                    });
+                    const r = Math.min(0.42, 0.05 + el * 0.14);
+                    puddle.scale.set(r / 0.05, r / 0.05, 1);
+                    puddle.position.set(sx + side * 0.48, 0.015, sz);
+                }, 40);
+            }, 1500);
+            setTimeout(() => {
+                const pp = state.owPlayers[playerId];
+                if (!pp) return;
+                pp.targetX = homeX; pp.targetZ = homeZ;
+                setTimeout(() => { if (state.owPlayers[playerId]) state.owPlayers[playerId].awayUntil = 0; }, 1500);
+            }, 5800);
+        }
+        let lastPee = 0;
+        document.getElementById('btn-pee').addEventListener('click', () => {
+            if (state.theme !== 'campfire' || state.cfPrivateMode || Date.now() - lastPee < 9000) return;
+            lastPee = Date.now();
+            walkPlayerToPee(CLIENT_ID);
+            if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'cf_pee', payload: { id: CLIENT_ID } });
+        });
+
         function walkPlayerToGrill(playerId) {
             const p = state.owPlayers[playerId];
             const base = animatedObjects.grillBase;
@@ -5137,6 +5261,7 @@
             try { tickClubMusic(); } catch (e) {}
             if (typeof tickBeachExtras === 'function') tickBeachExtras(dt, t);
             try { updateOwSitButton(false); } catch (e) {}
+            try { beachPairTick(dt); } catch (e) {}
             extraButtonsTimer += dt;
             if (extraButtonsTimer > 0.6) {
                 extraButtonsTimer = 0;
