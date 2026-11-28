@@ -1601,29 +1601,23 @@
             if (state.theme !== 'campfire') return;
             if (state.cfPrivateMode) return syncCampfireCircleLayoutPrivate();
             while (cfChairMeshes.length > 0) tableGroup.remove(cfChairMeshes.pop());
-            const N = cfSeatCount();
-            for (let i = 0; i < N; i++) {
-                const sp = cfSeatPos(i, N);
+            // Sadece dolu sandalyeler: herkes sırayla çemberde oturur, boş sandalye yok
+            const order = Object.values(state.owPlayers).slice().sort((a, b) => {
+                const sa = a.seat >= 0 ? a.seat : 1e6, sb = b.seat >= 0 ? b.seat : 1e6;
+                return (sa - sb) || String(a.id).localeCompare(String(b.id));
+            });
+            const N = Math.max(1, order.length);
+            order.forEach((p, rank) => {
+                const sp = cfSeatPos(rank, N);
                 const chair = buildChairMesh(0x5c2d16, 0xb45309);
                 chair.position.set(sp.x, 0, sp.z);
                 chair.rotation.y = Math.atan2(-sp.x, -sp.z);
                 tableGroup.add(chair);
                 cfChairMeshes.push(chair);
-            }
-            // Sayfayı yenilememiş (eski sürüm) oyuncuları boş sandalyelere oturt
-            const takenSeats = new Set(Object.values(state.owPlayers).filter((p) => !p.legacy && p.seat >= 0).map((p) => p.seat % N));
-            Object.values(state.owPlayers).filter((p) => p.legacy).sort((a, b) => String(a.id).localeCompare(String(b.id))).forEach((p) => {
-                let i = 0; while (takenSeats.has(i) && i < N) i++;
-                p.seat = i; takenSeats.add(i);
-            });
-            Object.values(state.owPlayers).forEach((p) => {
-                if (typeof p.seat === 'number' && p.seat >= 0) {
-                    const sp = cfSeatPos(p.seat % N, N);
-                    p.homeX = sp.x; p.homeZ = sp.z;
-                    if (!(p.awayUntil && p.awayUntil > Date.now())) {
-                        p.targetX = sp.x; p.targetZ = sp.z;
-                        if (p.isMe) { state.owPos.x = sp.x; state.owPos.z = sp.z; }
-                    }
+                p.homeX = sp.x; p.homeZ = sp.z;
+                if (!(p.awayUntil && p.awayUntil > Date.now())) {
+                    p.targetX = sp.x; p.targetZ = sp.z;
+                    if (p.isMe) { state.owPos.x = sp.x; state.owPos.z = sp.z; }
                 }
             });
         }
@@ -2179,6 +2173,11 @@
 
             if (state.theme === 'campfire') {
                 syncCampfireCircleLayout();
+                const np = state.owPlayers[playerData.id];
+                if (np && !state.cfPrivateMode) {
+                    np.x = np.targetX; np.z = np.targetZ;
+                    np.sprite.position.set(np.x, np.sprite.position.y, np.z);
+                }
             }
         }
 
@@ -2935,11 +2934,8 @@
         function owSitCandidates() {
             const others = Object.values(state.owPlayers).filter((p) => !p.isMe);
             if (state.theme === 'campfire' && !state.cfPrivateMode) {
-                const N = cfSeatCount();
-                const taken = new Set(others.filter((p) => p.seat >= 0).map((p) => p.seat % N));
-                const out = [];
-                for (let i = 0; i < N; i++) if (!taken.has(i)) out.push({ idx: i, ...cfSeatPos(i, N) });
-                return out;
+                const mx = others.reduce((m, p) => Math.max(m, p.seat >= 0 ? p.seat : -1), -1);
+                return [{ idx: mx + 1, x: state.owPos.x, z: state.owPos.z }];
             }
             if (state.theme === 'beach' && state.beachMulti) {
                 return beachSeats.map((sp, i) => ({ idx: i, x: sp.x, z: sp.z }))
@@ -4741,7 +4737,7 @@
                         setTimeout(() => tableGroup.remove(puddle), 2500);
                         return;
                     }
-                    const sx = pp.x + side * 0.28, sy = 0.62, sz = pp.z + 0.05;
+                    const sx = spotX + side * 0.28, sy = 0.62, sz = spotZ + 0.05;
                     drops.forEach((d, i) => {
                         const k = ((el * 2.2) + i / drops.length) % 1;
                         d.position.set(sx + side * k * 0.45, sy - k * k * 0.6, sz);
