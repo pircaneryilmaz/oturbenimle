@@ -2170,6 +2170,7 @@
                 legacy: typeof playerData.seat !== 'number' && !isMe,
                 seated: Boolean(playerData.seated),
                 lastSeen: Date.now(),
+                adm: Boolean(playerData.adm),
                 isMe
             };
 
@@ -2549,7 +2550,7 @@
         // ==========================================
         // 7. ÇOK OYUNCULU KAMP ATEŞİ & GECE KULÜBÜ
         // ==========================================
-        const ROOM_CAPACITY = 15;
+        const ROOM_CAPACITY = 8;
         function enterCampfireGroup(shard = 1) {
             cancelMatchmaking();
             state.roomShard = shard;
@@ -2621,6 +2622,11 @@
                     });
                     syncCampfireCircleLayout();
                 })
+                .on('broadcast', { event: 'ow_hello' }, ({ payload }) => {
+                    if (!payload || payload.id === CLIENT_ID) return;
+                    upsertOpenWorldPlayer(payload, false);
+                    owHelloReply();
+                })
                 .on('broadcast', { event: 'ow_move' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     upsertOpenWorldPlayer(payload, false);
@@ -2680,7 +2686,8 @@
                 })
                 .subscribe(async (status) => {
                     if (status === 'SUBSCRIBED') {
-                        await openWorldChannel.track(owPayload());
+                        owSayHello();
+                        openWorldChannel.track(owPayload()).catch(() => {});
                         stopVideo(null, false, true);
                         setTimeout(() => { if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'cf_video_req', payload: {} }); }, 1200);
                     }
@@ -2804,6 +2811,11 @@
                         if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 45000)) removeOpenWorldPlayer(pid);
                     });
                 })
+                .on('broadcast', { event: 'ow_hello' }, ({ payload }) => {
+                    if (!payload || payload.id === CLIENT_ID) return;
+                    upsertOpenWorldPlayer(payload, false);
+                    owHelloReply();
+                })
                 .on('broadcast', { event: 'ow_move' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     upsertOpenWorldPlayer(payload, false);
@@ -2815,7 +2827,8 @@
                 })
                 .subscribe(async (status) => {
                     if (status === 'SUBSCRIBED') {
-                        await openWorldChannel.track({
+                        owSayHello();
+                        openWorldChannel.track({
                             id: CLIENT_ID,
                             name: state.playerName,
                             gender: state.gender,
@@ -2824,7 +2837,7 @@
                             z: state.owPos.z,
                             isDancing: state.clubDancing,
                             adm: Boolean(state.isAdminMode)
-                        });
+                        }).catch(() => {});
                     }
                 });
         }
@@ -2844,6 +2857,26 @@
                 adm: Boolean(state.isAdminMode)
             };
         }
+        function owSayHello() {
+            try { if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'ow_hello', payload: owPayload() }); } catch (e) {}
+            // Presence çalışmasa da oda dolu mu kontrol et: selama cevap verenleri say
+            const myCh = openWorldChannel, shard = state.roomShard || 1, theme = state.theme;
+            setTimeout(() => {
+                if (openWorldChannel !== myCh || state.isAdminMode || shard >= 30) return;
+                const others = Object.values(state.owPlayers).filter((p) => !p.isMe && !p.adm).length;
+                if (others < ROOM_CAPACITY) return;
+                appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true);
+                if (theme === 'campfire') enterCampfireGroup(shard + 1);
+                else if (theme === 'club') enterClubMulti(shard + 1);
+                else if (state.beachMulti) enterBeachMulti(shard + 1);
+            }, 2500);
+        }
+        let owLastHelloReply = 0;
+        function owHelloReply() {
+            if (Date.now() - owLastHelloReply < 3000) return;
+            owLastHelloReply = Date.now();
+            setTimeout(() => { try { if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'ow_move', payload: owPayload() }); } catch (e) {} }, Math.random() * 1500);
+        }
         function owBroadcastMe() {
             if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'ow_move', payload: owPayload() });
             lastSentOwPos = { x: state.owPos.x, z: state.owPos.z };
@@ -2851,6 +2884,7 @@
         }
         let owRetrackTimer = null;
         function owRetrack() {
+            return; // presence yükünü azaltmak için tekrar track yapılmıyor
             if (owRetrackTimer) return;
             owRetrackTimer = setTimeout(() => {
                 owRetrackTimer = null;
@@ -2912,6 +2946,11 @@
                         if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 45000)) removeOpenWorldPlayer(pid);
                     });
                 })
+                .on('broadcast', { event: 'ow_hello' }, ({ payload }) => {
+                    if (!payload || payload.id === CLIENT_ID) return;
+                    upsertOpenWorldPlayer(payload, false);
+                    owHelloReply();
+                })
                 .on('broadcast', { event: 'ow_move' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     upsertOpenWorldPlayer(payload, false);
@@ -2930,7 +2969,7 @@
                     playSimitThrow(payload.senderId);
                 })
                 .subscribe(async (status) => {
-                    if (status === 'SUBSCRIBED') await openWorldChannel.track(owPayload());
+                    if (status === 'SUBSCRIBED') { owSayHello(); openWorldChannel.track(owPayload()).catch(() => {}); }
                 });
         }
 
