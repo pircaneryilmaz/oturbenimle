@@ -3426,16 +3426,16 @@ twq('config','rkuxo');
                 } catch (e) { return null; }
             }
             getTag().then((t) => { baseTag = t; });
+            let pending = false;
+            const inRoom = () => { const b = document.getElementById('bottom-chat-bar'); return b && !b.classList.contains('hidden'); };
             setInterval(async () => {
+                if (pending) return;
                 if (document.visibilityState === 'hidden' || !baseTag) return;
                 const t = await getTag();
                 if (!t || t === baseTag) return;
-                const n = document.createElement('div');
-                n.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:95;padding:12px 18px;border-radius:14px;background:rgba(8,30,20,.96);border:2px solid #10b981;color:#a7f3d0;font-weight:800;font-size:15px;text-align:center';
-                n.textContent = '🔄 Site güncellendi, sayfa yenileniyor...';
-                document.body.appendChild(n);
-                setTimeout(() => location.reload(), 4000);
+                pending = true; // kimseyi odadan atma: lobiye dönünce / uyuyunca sessizce yenilenir
             }, 120000);
+            setInterval(() => { if (pending && (!inRoom() || (window.owIsSleeping && window.owIsSleeping()))) location.reload(); }, 5000);
         })();
 
         // 💤 Uyku modu: sekme 1 dk arka planda kalırsa ya da 3 dk dokunulmazsa oda bağlantısı kapanır, dokununca geri bağlanır
