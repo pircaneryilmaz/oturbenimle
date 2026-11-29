@@ -3481,6 +3481,7 @@ twq('config','rkuxo');
                 try { sbClient.removeChannel(openWorldChannel); } catch (e) {}
                 openWorldChannel = null;
                 ov.style.display = 'flex';
+                setTimeout(() => { try { onlinePing(); } catch (e) {} }, 300);
             }
             function wake() {
                 const info = sleepInfo;
@@ -5133,6 +5134,7 @@ twq('config','rkuxo');
         // EKLER (1): Oda seçimi, mangal yürüyüşü, ısmarlama, karaktere tıklama, kamp hayvanları
         // =====================================================================
         function currentRoomForPresence() {
+            if (window.owIsSleeping && window.owIsSleeping()) return 0; // uyuyan kişi oda koltuğunu tutmasın
             const inMulti = (state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club';
             return inMulti && state.roomShard ? state.roomShard : 0;
         }
