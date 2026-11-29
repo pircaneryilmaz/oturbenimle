@@ -410,6 +410,11 @@ twq('config','rkuxo');
 
             <button type="button" id="btn-sound" title="Sesi aç / kapat" class="glass-panel pixel-btn hover:bg-[#262b38] px-2.5 py-1.5 sm:px-3 sm:py-2 text-sm">🔊</button>
 
+            <button type="button" id="btn-room-report" title="Birini bildir" class="glass-panel pixel-btn hover:bg-[#3a1d24] px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center gap-1 text-xs font-semibold text-rose-300">
+                <span>🚩</span>
+                <span class="pixel-title text-[11px] sm:text-xs">Bildir</span>
+            </button>
+
             <button type="button" id="btn-open-lobby" class="glass-panel pixel-btn hover:bg-[#262b38] px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center gap-1 sm:gap-1.5 text-xs font-semibold text-slate-100">
                 <span>🏠</span>
                 <span class="pixel-title text-[11px] sm:text-xs">Lobiye Dön</span>
@@ -656,6 +661,29 @@ twq('config','rkuxo');
         </div>
     </div>
 
+
+    <!-- Odadan birini bildir -->
+    <div id="room-report-modal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-3">
+        <div class="glass-panel w-full max-w-sm p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h3 class="pixel-title text-xs sm:text-sm font-bold text-rose-400">🚩 Kimi bildirmek istiyorsun?</h3>
+                <button type="button" id="btn-close-room-report" class="text-slate-400 hover:text-white px-2">✕</button>
+            </div>
+            <div id="room-report-list" class="flex flex-col gap-1.5 max-h-56 overflow-y-auto custom-scroll"></div>
+            <div id="room-report-form" class="hidden flex flex-col gap-2">
+                <p class="text-xs text-slate-300"><strong id="room-report-target" class="text-white"></strong> bildirilecek. Bildirimin isimsiz gider, odada kalmaya devam edersin.</p>
+                <select id="room-report-reason" class="pixel-input w-full px-3 py-2 text-xs text-white">
+                    <option value="Hakaret / Küfür">Hakaret / Küfür</option>
+                    <option value="Uygunsuz isim">Uygunsuz isim</option>
+                    <option value="Taciz / Uygunsuz Davranış">Taciz / Uygunsuz Davranış</option>
+                    <option value="Spam / Reklam">Spam / Reklam</option>
+                    <option value="Diğer">Diğer</option>
+                </select>
+                <button type="button" id="btn-send-room-report" class="pixel-btn w-full py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold pixel-title text-xs">Bildir</button>
+            </div>
+        </div>
+    </div>
+
     <!-- KVKK Modalı -->
     <div id="kvkk-modal" class="hidden fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-3">
         <div class="glass-panel w-full max-w-md p-4 flex flex-col gap-3">
@@ -867,8 +895,15 @@ twq('config','rkuxo');
             return toks.some((w) => w.startsWith('sik') && !PF_SIK_SAFE_EXACT.includes(w) && !PF_SIK_SAFE_PREFIX.some((x) => w.startsWith(x)));
         }
 
+        function pfSikInside(text) {
+            return pfTokens(text, true).some((t) => {
+                const w = t.replace(/asik/g, '').replace(/sikinti|sikil|sikayet/g, '');
+                return /sik[iıemktsyhgc]/.test(w) || /(?:^|ana|anan|ananı|anani|bacı|baci|bacini|bacını)skm/.test(w) || /orosbu|orozpu|orspu|oruspu/.test(w);
+            });
+        }
         function containsProfanity(text, allowExceptions = true) {
             if (pfSikCheck(text)) return true;
+            if (pfSikInside(text)) return true;
             const strictTokens = pfTokens(text, true);   // ı ve ö korunur
             const looseTokens = pfTokens(text, false);   // ı->i, ö->o
             for (const w of strictTokens) {
@@ -890,6 +925,22 @@ twq('config','rkuxo');
                 }
             }
             return false;
+        }
+
+
+        // Gelen isim/mesaj da alıcı tarafında süzülür (eski ya da değiştirilmiş istemcilere karşı)
+        const nickCache = new Map();
+        function cleanNick(name) {
+            const n = String(name || 'Misafir');
+            if (!nickCache.has(n)) { let bad = false; try { bad = isNicknameBlocked(n); } catch (e) {} nickCache.set(n, bad ? 'Misafir' : n); }
+            return nickCache.get(n);
+        }
+        const chatById = {};
+        function rememberChatOf(id, name, text) {
+            if (!id) return;
+            const a = chatById[id] || (chatById[id] = []);
+            a.push(`${name}: ${text}`);
+            if (a.length > 8) a.shift();
         }
 
         async function ensureAnonymousSession() {
@@ -2110,6 +2161,7 @@ twq('config','rkuxo');
 
         function upsertOpenWorldPlayer(playerData, isMe = false) {
             if (!playerData || !playerData.id) return;
+            if (!isMe && playerData.name && cleanNick(playerData.name) !== playerData.name) playerData = Object.assign({}, playerData, { name: 'Misafir' });
             const existing = state.owPlayers[playerData.id];
             if (existing) {
                 existing.lastSeen = Date.now();
@@ -2657,8 +2709,10 @@ twq('config','rkuxo');
                 })
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
+                    if (containsProfanity(payload.text, true)) return;
                     showOpenWorldBubble(payload.id, payload.text);
-                    appendChatMessage(payload.name, payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    rememberChatOf(payload.id, cleanNick(payload.name), payload.text);
                 })
                 .on('broadcast', { event: 'cf_video' }, ({ payload }) => { if (payload) receiveVideo(payload); })
                 .on('broadcast', { event: 'cf_video_stop' }, ({ payload }) => { stopVideo(payload && payload.name, false); })
@@ -2846,8 +2900,10 @@ twq('config','rkuxo');
                 })
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
+                    if (containsProfanity(payload.text, true)) return;
                     showOpenWorldBubble(payload.id, payload.text);
-                    appendChatMessage(payload.name, payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    rememberChatOf(payload.id, cleanNick(payload.name), payload.text);
                 })
                 .subscribe(async (status) => {
                     if (status === 'SUBSCRIBED') {
@@ -2972,8 +3028,10 @@ twq('config','rkuxo');
                 })
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
+                    if (containsProfanity(payload.text, true)) return;
                     showOpenWorldBubble(payload.id, payload.text);
-                    appendChatMessage(payload.name, payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    rememberChatOf(payload.id, cleanNick(payload.name), payload.text);
                 })
                 .on('broadcast', { event: 'beach_fish' }, ({ payload }) => {
                     if (!payload || payload.senderId === CLIENT_ID) return;
@@ -3152,6 +3210,63 @@ twq('config','rkuxo');
             }, 30000);
         })();
 
+
+
+        // ---- Odadaki birini bildir ----
+        (function initRoomReport() {
+            const modal = document.getElementById('room-report-modal');
+            const list = document.getElementById('room-report-list');
+            const form = document.getElementById('room-report-form');
+            let target = null, lastReportAt = 0;
+            function roomPeople() {
+                const out = [];
+                Object.values(state.owPlayers || {}).forEach((p) => { if (p && !p.isMe && p.id !== CLIENT_ID) out.push({ id: p.id, name: p.name || 'Misafir' }); });
+                (state.seats || []).forEach((p, i) => { if (p && i !== state.mySeatIndex && !out.some((o) => o.name === p.name)) out.push({ id: p.id || p.senderId || '', name: p.name || 'Misafir' }); });
+                return out;
+            }
+            document.getElementById('btn-room-report').addEventListener('click', () => {
+                const people = roomPeople();
+                list.replaceChildren();
+                form.classList.add('hidden');
+                target = null;
+                if (!people.length) {
+                    const p = document.createElement('p'); p.className = 'text-xs text-slate-400'; p.textContent = 'Odada bildirilecek kimse yok.'; list.appendChild(p);
+                }
+                people.forEach((u) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'pixel-btn text-left px-3 py-2 text-sm bg-slate-800 hover:bg-rose-900/60 text-slate-100';
+                    b.textContent = '👤 ' + u.name;
+                    b.addEventListener('click', () => {
+                        target = u;
+                        document.getElementById('room-report-target').textContent = u.name;
+                        list.querySelectorAll('button').forEach((x) => x.classList.remove('ring-2', 'ring-rose-400'));
+                        b.classList.add('ring-2', 'ring-rose-400');
+                        form.classList.remove('hidden');
+                    });
+                    list.appendChild(b);
+                });
+                modal.classList.remove('hidden');
+            });
+            document.getElementById('btn-close-room-report').addEventListener('click', () => modal.classList.add('hidden'));
+            document.getElementById('btn-send-room-report').addEventListener('click', async () => {
+                if (!target) return;
+                if (Date.now() - lastReportAt < 20000) { appendChatMessage('', '⏳ Biraz bekleyip tekrar bildirebilirsin.', false, true); modal.classList.add('hidden'); return; }
+                lastReportAt = Date.now();
+                const reason = document.getElementById('room-report-reason').value;
+                const msgs = (chatById[target.id] || []).join(' | ') || state.recentMessages.join(' | ');
+                try {
+                    if (sbClient) await sbClient.from('reports').insert({
+                        reporter_name: state.playerName,
+                        reported_name: target.name,
+                        reason: `${reason} · ${state.theme || ''} oda ${state.roomShard || '-'} · id:${target.id}`,
+                        recent_chat: msgs
+                    });
+                } catch (e) { console.warn('Bildirim gönderilemedi', e); }
+                modal.classList.add('hidden');
+                appendChatMessage('', `🚩 ${target.name} bildirildi. Teşekkürler, yönetici inceleyecek.`, false, true);
+            });
+        })();
 
         // 💤 Uyku modu: sekme 1 dk arka planda kalırsa ya da 3 dk dokunulmazsa oda bağlantısı kapanır, dokununca geri bağlanır
         (function initSleepMode() {
@@ -4100,9 +4215,11 @@ twq('config','rkuxo');
             roomChannel
                 .on('broadcast', { event: 'chat_msg' }, ({ payload }) => {
                     if (!payload || payload.senderId === CLIENT_ID) return;
+                    if (containsProfanity(payload.text, true)) return;
                     const partnerIdx = state.mySeatIndex === 0 ? 1 : 0;
                     showSpeechBubble(partnerIdx, payload.text);
-                    appendChatMessage(payload.name, payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    rememberChatOf(payload.senderId, cleanNick(payload.name), payload.text);
                 })
                 .on('broadcast', { event: 'treat_event' }, ({ payload }) => {
                     if (!payload || payload.senderId === CLIENT_ID) return;
