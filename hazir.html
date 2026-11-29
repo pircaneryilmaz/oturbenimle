@@ -709,6 +709,7 @@
             : null;
         const CLIENT_ID = 'usr_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
         let lastChatSentAt = 0;
+        let chatTimes = [], chatCooldownUntil = 0;
 
         let globalPresenceChannel = null;
         let queueChannel = null;
@@ -2633,7 +2634,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 75000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 100000)) removeOpenWorldPlayer(pid);
                     });
                     syncCampfireCircleLayout();
                 })
@@ -2702,7 +2703,7 @@
                 .subscribe(async (status) => {
                     if (status === 'SUBSCRIBED') {
                         owSayHello();
-                        openWorldChannel.track(owPayload()).catch(() => {});
+                        /* presence kapalı: oda üyeleri ow_hello/ow_move ile bulunur */ setTimeout(owAutoSit, 2500);
                         stopVideo(null, false, true);
                         setTimeout(() => { if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'cf_video_req', payload: {} }); }, 1200);
                     }
@@ -2823,7 +2824,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 75000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 100000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_hello' }, ({ payload }) => {
@@ -2843,16 +2844,7 @@
                 .subscribe(async (status) => {
                     if (status === 'SUBSCRIBED') {
                         owSayHello();
-                        openWorldChannel.track({
-                            id: CLIENT_ID,
-                            name: state.playerName,
-                            gender: state.gender,
-                            profileIndex: state.profileIndex,
-                            x: state.owPos.x,
-                            z: state.owPos.z,
-                            isDancing: state.clubDancing,
-                            adm: Boolean(state.isAdminMode)
-                        }).catch(() => {});
+                        // presence kapalı (Realtime mesaj tasarrufu)
                     }
                 });
         }
@@ -2958,7 +2950,7 @@
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 75000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 100000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_hello' }, ({ payload }) => {
@@ -2984,7 +2976,7 @@
                     playSimitThrow(payload.senderId);
                 })
                 .subscribe(async (status) => {
-                    if (status === 'SUBSCRIBED') { owSayHello(); openWorldChannel.track(owPayload()).catch(() => {}); }
+                    if (status === 'SUBSCRIBED') { owSayHello(); /* presence kapalı: oda üyeleri ow_hello/ow_move ile bulunur */ setTimeout(owAutoSit, 2500); }
                 });
         }
 
@@ -3051,7 +3043,7 @@
             owBroadcastMe(); updateOwSitButton(true);
         }
         document.getElementById('btn-ow-sit').addEventListener('click', owSitToggle);
-        // Her 30 sn'de konumumu tekrar gönder: kimse ekrandan silinmesin (Realtime yükü için seyrek)
+        // Her 45 sn'de konumumu tekrar gönder: kimse ekrandan silinmesin (Realtime yükü için seyrek)
         setInterval(() => {
             if (document.visibilityState === 'hidden') return;
             try {
@@ -3061,11 +3053,11 @@
                     const pres = new Set(Object.values(openWorldChannel.presenceState()).flat().map((u) => u && u.id));
                     Object.keys(state.owPlayers).forEach((pid) => {
                         const op = state.owPlayers[pid];
-                        if (pid !== CLIENT_ID && !pres.has(pid) && Date.now() - (op.lastSeen || 0) > 100000) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !pres.has(pid) && Date.now() - (op.lastSeen || 0) > 130000) removeOpenWorldPlayer(pid);
                     });
                 }
             } catch (e) {}
-        }, 30000);
+        }, 45000);
         function owAutoSit() {
             if (state.mySit >= 0 || !state.owPlayers[CLIENT_ID]) return;
             if (!(state.theme === 'campfire' && !state.cfPrivateMode)) return;
@@ -3150,6 +3142,52 @@
                 // lobiye dönüş kendi konum güncellemesini ~7 sn sonra yapar; ondan sonra çevrimiçiden düş
                 setTimeout(() => { try { if (idleOut) { onlineLeft = true; sbClient.rpc('online_leave', { p_id: CLIENT_ID }); } } catch (e) {} }, 9000);
             }, 30000);
+        })();
+
+
+        // 💤 Uyku modu: sekme 1 dk arka planda kalırsa ya da 3 dk dokunulmazsa oda bağlantısı kapanır, dokununca geri bağlanır
+        (function initSleepMode() {
+            let sleepInfo = null, lastTouch = Date.now(), hiddenTimer = null;
+            const ov = document.createElement('div');
+            ov.id = 'sleep-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(8,10,20,.82);color:#f1e9dc;font-family:inherit;text-align:center;padding:24px;cursor:pointer';
+            ov.innerHTML = '<div style="font-size:56px">💤</div><div style="font-size:20px;font-weight:700">Uyuyordun</div><div style="font-size:15px;opacity:.85">Kamp ateşine geri dönmek için dokun</div>';
+            document.body.appendChild(ov);
+            const inMulti = () => ((state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club' || state.beachMulti) && openWorldChannel;
+            function sleep() {
+                if (sleepInfo || !inMulti()) return;
+                sleepInfo = { theme: state.theme, shard: state.roomShard || 1, beach: Boolean(state.beachMulti) };
+                try { sbClient.removeChannel(openWorldChannel); } catch (e) {}
+                openWorldChannel = null;
+                ov.style.display = 'flex';
+            }
+            function wake() {
+                const info = sleepInfo;
+                sleepInfo = null;
+                ov.style.display = 'none';
+                lastTouch = Date.now();
+                if (!info) return;
+                if (!document.getElementById('lobby-modal').classList.contains('hidden')) return;
+                if (info.theme === 'campfire') enterCampfireGroup(info.shard);
+                else if (info.theme === 'club') enterClubMulti(info.shard);
+                else if (info.beach) enterBeachMulti(info.shard);
+            }
+            window.owIsSleeping = () => Boolean(sleepInfo);
+            ov.addEventListener('click', wake);
+            ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => window.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    clearTimeout(hiddenTimer);
+                    hiddenTimer = setTimeout(() => { if (document.visibilityState === 'hidden') sleep(); }, 60000);
+                } else {
+                    clearTimeout(hiddenTimer);
+                    lastTouch = Date.now();
+                }
+            });
+            setInterval(() => {
+                if (sleepInfo && !document.getElementById('lobby-modal').classList.contains('hidden')) { sleepInfo = null; ov.style.display = 'none'; return; }
+                if (!sleepInfo && document.visibilityState !== 'hidden' && Date.now() - lastTouch > 180000) sleep();
+            }, 15000);
         })();
 
         // Kamp ateşinde 4-5 dakikada bir küçük hatırlatma
@@ -4356,6 +4394,16 @@
             e.preventDefault();
             const now = Date.now();
             if (now - lastChatSentAt < 750) return;
+            if (now < chatCooldownUntil) {
+                appendChatMessage('', `⏳ Çok hızlı mesaj atıyorsun, ${Math.ceil((chatCooldownUntil - now) / 1000)} saniye bekle.`, false, true);
+                return;
+            }
+            chatTimes = chatTimes.filter((t) => now - t < 6000);
+            if (chatTimes.length >= 5) {
+                chatCooldownUntil = now + 10000;
+                appendChatMessage('', '⏳ Çok hızlı mesaj atıyorsun, 10 saniye bekle.', false, true);
+                return;
+            }
 
             const input = document.getElementById('chat-input');
             const text = input.value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 140);
@@ -4372,6 +4420,7 @@
             }
 
             lastChatSentAt = now;
+            chatTimes.push(now);
             countActivity('messages', state.theme);
             input.value = '';
             showSpeechBubble(state.mySeatIndex, text);
