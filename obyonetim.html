@@ -577,7 +577,7 @@
             const { data, error } = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(100);
             if (error) { box.innerHTML = '<span class="text-rose-400">Bildirimler yüklenemedi.</span>'; return; }
             allReports = data || [];
-            document.getElementById('stat-reports').textContent = allReports.length;
+            document.getElementById('stat-reports').textContent = allReports.length; try { const t0 = new Date(); t0.setHours(0,0,0,0); const { count } = await sb.from('reports').select('id', { count: 'exact', head: true }).gte('created_at', t0.toISOString()); if (typeof count === 'number') document.getElementById('stat-reports').textContent = count + ' (bugün)'; } catch (e) {}
             renderReports();
         }
         function renderReports() {
