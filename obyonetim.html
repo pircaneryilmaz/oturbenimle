@@ -113,7 +113,8 @@
                         <h2 class="text-sm font-semibold text-slate-300">Aktif olanlar üstte, geçmiş altta</h2>
                         <button type="button" id="btn-refresh-sanctions" class="btn btn-ghost">Yenile</button>
                     </div>
-                    <div id="sanctions-box" class="flex flex-col gap-2 text-sm">Yükleniyor...</div>
+                    <input id="sanctions-filter" type="text" class="w-full" placeholder="🔍 İsimle ara...">
+            <div id="sanctions-box" class="flex flex-col gap-2 text-sm">Yükleniyor...</div>
                 </div>
 
                 <!-- ŞİKAYETLER -->
@@ -644,5 +645,11 @@
         setInterval(() => { if (!document.getElementById('dashboard-view').classList.contains('hidden')) fetchSanctions(); }, 60000);
         checkSession();
     </script>
+<script>
+(function(){ const f=document.getElementById('sanctions-filter'), box=document.getElementById('sanctions-box'); if(!f||!box) return;
+ const norm=(t)=>String(t||'').toLocaleLowerCase('tr');
+ const apply=()=>{ const q=norm(f.value.trim()); [...box.children].forEach((el)=>{ el.style.display = (!q || norm(el.innerText).includes(q)) ? '' : 'none'; }); };
+ f.addEventListener('input', apply); new MutationObserver(apply).observe(box,{childList:true}); })();
+</script>
 </body>
 </html>
