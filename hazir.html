@@ -743,7 +743,13 @@ twq('config','rkuxo');
         const sbClient = (!isPreviewSandbox && window.supabase)
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
-        const CLIENT_ID = 'usr_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        // Sayfa yenilense de aynı sekmede aynı kimlik kalır (çevrimiçi sayısı şişmez)
+        const CLIENT_ID = (() => {
+            try { const c = sessionStorage.getItem('ob_cid'); if (c && /^usr_[a-z0-9]{8,30}$/.test(c)) return c; } catch (e) {}
+            const n = 'usr_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+            try { sessionStorage.setItem('ob_cid', n); } catch (e) {}
+            return n;
+        })();
         let lastChatSentAt = 0;
         let chatTimes = [], chatCooldownUntil = 0, blockedTimes = [];
 
