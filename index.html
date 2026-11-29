@@ -2295,6 +2295,11 @@ twq('config','rkuxo');
             }
         }
 
+        // Odadan çıkarken herkese "gittim" de: ekranlarda hayalet kalmasın
+        function owSayBye(ch) {
+            try { if (ch) ch.send({ type: 'broadcast', event: 'ow_bye', payload: { id: CLIENT_ID } }); } catch (e) {}
+        }
+        window.addEventListener('pagehide', () => { try { owSayBye(openWorldChannel); } catch (e) {} });
         function removeOpenWorldPlayer(playerId) {
             const p = state.owPlayers[playerId];
             if (!p) return;
@@ -2395,7 +2400,7 @@ twq('config','rkuxo');
                 roomChannel = null;
             }
             if (openWorldChannel && sbClient) {
-                sbClient.removeChannel(openWorldChannel);
+                (owSayBye(openWorldChannel), sbClient.removeChannel(openWorldChannel));
                 openWorldChannel = null;
             }
 
@@ -2721,7 +2726,7 @@ twq('config','rkuxo');
 
             if (!sbClient) return;
             let roomChecked = false;
-            if (openWorldChannel) sbClient.removeChannel(openWorldChannel);
+            if (openWorldChannel) (owSayBye(openWorldChannel), sbClient.removeChannel(openWorldChannel));
 
             openWorldChannel = sbClient.channel(shard > 1 ? `private_oturbenimle_campfire_group_${shard}` : 'private_oturbenimle_campfire_group', {
                 config: { private: true, presence: { key: CLIENT_ID } }
@@ -2760,6 +2765,7 @@ twq('config','rkuxo');
                     upsertOpenWorldPlayer(payload, false);
                 })
                 .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
+                .on('broadcast', { event: 'ow_bye' }, ({ payload }) => { if (payload && payload.id && payload.id !== CLIENT_ID) removeOpenWorldPlayer(payload.id); })
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -2828,7 +2834,7 @@ twq('config','rkuxo');
         function enterPrivateCampfireRoom(roomId, mySeatIdx, partnerProfile) {
             state.roomShard = 0;
             if (openWorldChannel && sbClient) {
-                sbClient.removeChannel(openWorldChannel);
+                (owSayBye(openWorldChannel), sbClient.removeChannel(openWorldChannel));
                 openWorldChannel = null;
             }
             state.cfPrivateMode = true;
@@ -2918,7 +2924,7 @@ twq('config','rkuxo');
 
             if (!sbClient) return;
             let roomChecked = false;
-            if (openWorldChannel) sbClient.removeChannel(openWorldChannel);
+            if (openWorldChannel) (owSayBye(openWorldChannel), sbClient.removeChannel(openWorldChannel));
 
             openWorldChannel = sbClient.channel(shard > 1 ? `private_oturbenimle_club_multi_${shard}` : 'private_oturbenimle_club_multi', {
                 config: { private: true, presence: { key: CLIENT_ID } }
@@ -2955,6 +2961,7 @@ twq('config','rkuxo');
                     upsertOpenWorldPlayer(payload, false);
                 })
                 .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
+                .on('broadcast', { event: 'ow_bye' }, ({ payload }) => { if (payload && payload.id && payload.id !== CLIENT_ID) removeOpenWorldPlayer(payload.id); })
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -3103,7 +3110,7 @@ twq('config','rkuxo');
 
             if (!sbClient) return;
             let roomChecked = false;
-            if (openWorldChannel) sbClient.removeChannel(openWorldChannel);
+            if (openWorldChannel) (owSayBye(openWorldChannel), sbClient.removeChannel(openWorldChannel));
             openWorldChannel = sbClient.channel(shard > 1 ? `private_oturbenimle_beach_multi_${shard}` : 'private_oturbenimle_beach_multi', {
                 config: { private: true, presence: { key: CLIENT_ID } }
             });
@@ -3136,6 +3143,7 @@ twq('config','rkuxo');
                     upsertOpenWorldPlayer(payload, false);
                 })
                 .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
+                .on('broadcast', { event: 'ow_bye' }, ({ payload }) => { if (payload && payload.id && payload.id !== CLIENT_ID) removeOpenWorldPlayer(payload.id); })
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -3478,7 +3486,7 @@ twq('config','rkuxo');
             function sleep() {
                 if (sleepInfo || !inMulti()) return;
                 sleepInfo = { theme: state.theme, shard: state.roomShard || 1, beach: Boolean(state.beachMulti) };
-                try { sbClient.removeChannel(openWorldChannel); } catch (e) {}
+                try { (owSayBye(openWorldChannel), sbClient.removeChannel(openWorldChannel)); } catch (e) {}
                 openWorldChannel = null;
                 ov.style.display = 'flex';
                 setTimeout(() => { try { onlinePing(); } catch (e) {} }, 300);
