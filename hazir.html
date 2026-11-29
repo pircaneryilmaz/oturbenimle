@@ -3426,10 +3426,7 @@ twq('config','rkuxo');
             const now = Date.now();
             Object.keys(reportHits).forEach((k) => { if (now - reportHits[k] > 600000) delete reportHits[k]; });
             reportHits[payload.from] = now;
-            if (Object.keys(reportHits).length >= 3) {
-                Object.keys(reportHits).forEach((k) => delete reportHits[k]);
-                selfMute(10, '⛔ Birden fazla kişi seni şikâyet etti. 10 dakika boyunca yazamazsın. Devam edersen banlanacaksın.');
-            } else {
+            {
                 triggerAdminWarningModal('⚠️ Şikâyet yedin! Dikkatli davran: 3 şikâyette 1 saat ban, sonra süresiz ban.', 10);
             }
         }
@@ -3443,7 +3440,7 @@ twq('config','rkuxo');
         setTimeout(loadBannedWords, 1500);
         setInterval(loadBannedWords, 300000);
         setTimeout(() => {
-            try { if (!localStorage.getItem('ob_sm_reset1')) { localStorage.removeItem('ob_selfmute'); localStorage.setItem('ob_sm_reset1', '1'); } } catch (e) {}
+            try { if (!localStorage.getItem('ob_sm_reset2')) { localStorage.removeItem('ob_selfmute'); localStorage.setItem('ob_sm_reset2', '1'); } } catch (e) {}
             try { const u = localStorage.getItem('ob_selfmute'); if (u && new Date(u).getTime() > Date.now()) applyMute(u, null, false); } catch (e) {}
         }, 2500);
 
