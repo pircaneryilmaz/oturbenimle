@@ -2740,7 +2740,7 @@ twq('config','rkuxo');
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 100000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 200000)) removeOpenWorldPlayer(pid);
                     });
                     syncCampfireCircleLayout();
                 })
@@ -2936,7 +2936,7 @@ twq('config','rkuxo');
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 100000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 200000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_hello' }, ({ payload }) => {
@@ -3117,7 +3117,7 @@ twq('config','rkuxo');
                         if (u.id !== CLIENT_ID) upsertOpenWorldPlayer(u, false);
                     });
                     Object.keys(state.owPlayers).forEach((pid) => {
-                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 100000)) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !presentIds.has(pid) && !(Date.now() - (state.owPlayers[pid].lastSeen || 0) < 200000)) removeOpenWorldPlayer(pid);
                     });
                 })
                 .on('broadcast', { event: 'ow_hello' }, ({ payload }) => {
@@ -3223,7 +3223,7 @@ twq('config','rkuxo');
                 }
             } catch (e) {}
         }, 1500);
-        // Her 45 sn'de konumumu tekrar gönder: kimse ekrandan silinmesin (Realtime yükü için seyrek)
+        // Her 90 sn'de konumumu tekrar gönder: kimse ekrandan silinmesin (Realtime yükü için seyrek)
         setInterval(() => {
             if (document.visibilityState === 'hidden') return;
             owEnforceCap();
@@ -3234,11 +3234,11 @@ twq('config','rkuxo');
                     const pres = new Set(Object.values(openWorldChannel.presenceState()).flat().map((u) => u && u.id));
                     Object.keys(state.owPlayers).forEach((pid) => {
                         const op = state.owPlayers[pid];
-                        if (pid !== CLIENT_ID && !pres.has(pid) && Date.now() - (op.lastSeen || 0) > 130000) removeOpenWorldPlayer(pid);
+                        if (pid !== CLIENT_ID && !pres.has(pid) && Date.now() - (op.lastSeen || 0) > 200000) removeOpenWorldPlayer(pid);
                     });
                 }
             } catch (e) {}
-        }, 45000);
+        }, 90000);
         function owAutoSit() {
             if (state.mySit >= 0 || !state.owPlayers[CLIENT_ID]) return;
             if (!(state.theme === 'campfire' && !state.cfPrivateMode)) return;
