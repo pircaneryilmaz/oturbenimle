@@ -651,5 +651,33 @@
  const apply=()=>{ const q=norm(f.value.trim()); [...box.children].forEach((el)=>{ el.style.display = (!q || norm(el.innerText).includes(q)) ? '' : 'none'; }); };
  f.addEventListener('input', apply); new MutationObserver(apply).observe(box,{childList:true}); })();
 </script>
+<style>#search-results .badge{cursor:pointer}#search-results .badge.rep{text-decoration:underline}</style>
+<script>
+(function(){ const box=document.getElementById('search-results'); if(!box) return;
+ const E=(t)=>String(t==null?'':t).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const info=(card)=>{ const r=card.querySelector('[data-uid],[data-id]'); const n=card.querySelector('.font-semibold'); return { cid:r?r.dataset.id:'', uid:r?r.dataset.uid:'', name:r?r.dataset.name:(n?n.firstChild.textContent.trim():'') }; };
+ const deco=()=>{ box.querySelectorAll('.inner').forEach((card)=>{ if(card.dataset.deco) return; card.dataset.deco='1';
+   card.querySelectorAll('.badge').forEach((b)=>{ if(/şikâyet/.test(b.textContent)) { b.classList.add('rep'); b.title='Şikâyetleri göster'; } });
+   const banned=[...card.querySelectorAll('.badge')].some((b)=>/banlı/.test(b.textContent));
+   const btns=card.querySelector('.flex.flex-wrap'); if(banned && btns){ const u=document.createElement('button'); u.type='button'; u.className='btn btn-ghost unban-btn'; u.textContent='🔓 Banı kaldır'; btns.prepend(u); } }); };
+ new MutationObserver(deco).observe(box,{childList:true});
+ box.addEventListener('click', async (e)=>{
+  const card=e.target.closest('.inner'); if(!card) return; const t=info(card);
+  if(e.target.closest('.unban-btn')){ const b=e.target.closest('.unban-btn'); b.disabled=true; b.textContent='Kaldırılıyor...';
+    try{ const {data}=await sb.rpc('admin_list_sanctions'); const act=(data||[]).filter((x)=>x.active&&x.kind==='ban'&&((t.uid&&x.target_uid===t.uid)||(t.cid&&x.client_id===t.cid)||(!t.uid&&!t.cid&&x.target_name===t.name)));
+      for(const x of act){ const {error}=await sb.rpc('admin_revoke_sanction',{p_id:Number(x.id)}); if(error) throw error; }
+      b.textContent= act.length? '✅ Ban kaldırıldı' : 'Aktif ban bulunamadı'; card.querySelectorAll('.badge').forEach((x)=>{ if(/banlı/.test(x.textContent)) x.remove(); });
+      try{ fetchSanctions(); }catch(_){}
+    }catch(err){ b.textContent='Hata: '+(err.message||err); b.disabled=false; } return; }
+  const rb=e.target.closest('.badge.rep'); if(rb){ let p=card.querySelector('.rep-list'); if(p){ p.remove(); return; }
+    p=document.createElement('div'); p.className='rep-list w-full text-xs flex flex-col gap-1.5 mt-2'; p.textContent='Yükleniyor...'; card.appendChild(p); card.style.flexWrap='wrap';
+    try{ const q1=await sb.from('reports').select('id,created_at,reporter_name,reason,recent_chat').eq('reported_name',t.name).order('created_at',{ascending:false}).limit(20);
+      let rows=q1.data||[]; if(t.cid){ const q2=await sb.from('reports').select('id,created_at,reporter_name,reason,recent_chat').ilike('reason','%id:'+t.cid+'%').order('created_at',{ascending:false}).limit(20); (q2.data||[]).forEach((r)=>{ if(!rows.some((x)=>x.id===r.id)) rows.push(r); }); }
+      rows.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+      p.innerHTML= rows.length? rows.map((r)=>'<div class="rounded bg-slate-900/80 border border-slate-800 p-2"><div class="text-amber-300">'+E(new Date(r.created_at).toLocaleString('tr-TR'))+' · Bildiren: '+E(r.reporter_name)+'</div><div class="text-slate-200">'+E(String(r.reason||'').split(' · id:')[0])+'</div>'+(r.recent_chat?'<div class="text-slate-400 mt-1">💬 '+E(r.recent_chat)+'</div>':'')+'</div>').join('') : '<span class="text-slate-500">Şikâyet kaydı bulunamadı.</span>';
+    }catch(err){ p.textContent='Yüklenemedi: '+(err.message||err); } }
+ });
+})();
+</script>
 </body>
 </html>
