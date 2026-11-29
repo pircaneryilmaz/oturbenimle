@@ -4253,10 +4253,6 @@ twq('config','rkuxo');
                 if (savedBad) {
                     try { localStorage.removeItem('ob_nick_base'); localStorage.removeItem('ob_nick_typed'); } catch (e) {}
                     savedNick = null;
-                } else if (rawName.toLocaleLowerCase('tr') !== savedNick.toLocaleLowerCase('tr')) {
-                    rawName = savedNick;
-                    nickInput.value = savedNick;
-                    nickLocked = true;
                 }
             }
             if (rawName.length > 16) {
@@ -4647,7 +4643,7 @@ twq('config','rkuxo');
             const prev = localStorage.getItem('ob_nick_typed') || localStorage.getItem('ob_nick_base');
             if (prev) document.getElementById('nickname-input').value = prev;
             const nb = localStorage.getItem('ob_nick_base');
-            if (nb) {
+            if (false) {
                 const hint = document.createElement('p');
                 hint.className = 'text-[11px] text-slate-400 mt-1';
                 hint.textContent = '🔒 Bu cihazdaki adın sabit: ' + nb;
