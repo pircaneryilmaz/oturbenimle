@@ -2646,7 +2646,8 @@ twq('config','rkuxo');
         // 7. ÇOK OYUNCULU KAMP ATEŞİ & GECE KULÜBÜ
         // ==========================================
         const ROOM_CAPACITY = 8;
-        function enterCampfireGroup(shard = 1) {
+        function enterCampfireGroup(shard) { return enterRoomClaimed('campfire', shard, enterCampfireGroupRaw); }
+        function enterCampfireGroupRaw(shard = 1) {
             state.roomJoinedAt = Date.now();
             setTimeout(() => owEnforceCapSoon(1000), 4000);
             cancelMatchmaking();
@@ -2840,7 +2841,8 @@ twq('config','rkuxo');
             connectRoomChannel(roomId);
         }
 
-        function enterClubMulti(shard = 1) {
+        function enterClubMulti(shard) { return enterRoomClaimed('club', shard, enterClubMultiRaw); }
+        function enterClubMultiRaw(shard = 1) {
             state.roomJoinedAt = Date.now();
             setTimeout(() => owEnforceCapSoon(1000), 4000);
             state.roomShard = shard;
@@ -2978,6 +2980,28 @@ twq('config','rkuxo');
             else if (state.theme === 'club') enterClubMulti(shard + 1);
             else if (state.beachMulti) enterBeachMulti(shard + 1);
         }
+
+        // ---- Oda yerini sunucu verir: odalar sırayla dolar, dolu odaya kimse giremez ----
+        let roomClaimBusy = false;
+        async function enterRoomClaimed(theme, shard, raw) {
+            if (!sbClient || state.isAdminMode) return raw(shard || 1);
+            if (roomClaimBusy) return;
+            roomClaimBusy = true;
+            const inSame = openWorldChannel && state.roomShard && (state.theme === theme || (theme === 'beach' && state.beachMulti));
+            const skip = inSame && shard && shard !== state.roomShard ? state.roomShard : null;
+            let room = shard || 1;
+            try {
+                const r = await Promise.race([
+                    sbClient.rpc('claim_room', { p_id: CLIENT_ID, p_theme: theme, p_name: state.playerName || null, p_pref: shard || null, p_skip: skip }),
+                    new Promise((res) => setTimeout(() => res(null), 5000))
+                ]);
+                if (r && !r.error && Number(r.data) > 0) room = Number(r.data);
+            } catch (e) {}
+            roomClaimBusy = false;
+            raw(room);
+            if (shard && room !== shard && !inSame) setTimeout(() => appendChatMessage('', `Oda ${shard} dolu, Oda ${room}'e alındın.`, false, true), 600);
+        }
+
         function owSayHello() {
             try { if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'ow_hello', payload: owPayload() }); } catch (e) {}
             // Presence çalışmasa da oda dolu mu kontrol et: selama cevap verenleri say
@@ -3013,7 +3037,8 @@ twq('config','rkuxo');
             }, 10000);
         }
 
-        function enterBeachMulti(shard = 1) {
+        function enterBeachMulti(shard) { return enterRoomClaimed('beach', shard, enterBeachMultiRaw); }
+        function enterBeachMultiRaw(shard = 1) {
             state.roomJoinedAt = Date.now();
             setTimeout(() => owEnforceCapSoon(1000), 4000);
             state.roomShard = shard;
@@ -4151,11 +4176,11 @@ twq('config','rkuxo');
             countActivity('joins', state.theme);
 
             if (state.theme === 'campfire') {
-                enterCampfireGroup(state.preferredShard || 1);
+                enterCampfireGroup(state.preferredShard || null);
                 return;
             }
             if (state.theme === 'club') {
-                enterClubMulti(state.preferredShard || 1);
+                enterClubMulti(state.preferredShard || null);
                 return;
             }
 
