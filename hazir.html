@@ -3400,7 +3400,7 @@ twq('config','rkuxo');
                 Object.keys(reportHits).forEach((k) => delete reportHits[k]);
                 selfMute(10, '⛔ Birden fazla kişi seni şikâyet etti. 10 dakika boyunca yazamazsın. Devam edersen banlanacaksın.');
             } else {
-                triggerAdminWarningModal('⚠️ Şikâyet yedin, dikkatli davran, sonu iyi olmayacak.', 5);
+                triggerAdminWarningModal('⚠️ Şikâyet yedin! Dikkatli davran: 3 şikâyette 1 saat ban, sonra süresiz ban.', 10);
             }
         }
         async function loadBannedWords() {
