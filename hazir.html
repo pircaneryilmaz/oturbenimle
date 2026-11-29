@@ -858,6 +858,10 @@ twq('config','rkuxo');
         }
 
         function isNicknameBlocked(name) {
+            if (/[0-9]/.test(String(name || '')) && isNicknameBlockedCore(pfNumWords(name))) return true;
+            return isNicknameBlockedCore(name);
+        }
+        function isNicknameBlockedCore(name) {
             if (containsProfanity(name, false)) return true;
             const base = String(name || '').toLocaleLowerCase('tr')
                 .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c')
@@ -901,7 +905,21 @@ twq('config','rkuxo');
                 return /sik[iıemktsyhgc]/.test(w) || /(?:^|ana|anan|ananı|anani|bacı|baci|bacini|bacını)skm/.test(w) || /orosbu|orozpu|orspu|oruspu/.test(w);
             });
         }
+        // Rakamların okunuşu: "s2mle100lesh" -> "sikimleyuzlesh"
+        const PF_NUMWORDS = [['1000','bin'],['100','yuz'],['10','on'],['0','sifir'],['1','bir'],['2','iki'],['3','uc'],['4','dort'],['5','bes'],['6','alti'],['7','yedi'],['8','sekiz'],['9','dokuz']];
+        function pfNumWords(text) {
+            return String(text || '').replace(/[^\s]+/g, (w) => {
+                if (!/[0-9]/.test(w) || !/[a-zA-ZçğıöşüÇĞİÖŞÜ]/.test(w)) return w;
+                let out = w;
+                PF_NUMWORDS.forEach(([d, t]) => { out = out.split(d).join(t); });
+                return out;
+            });
+        }
         function containsProfanity(text, allowExceptions = true) {
+            if (/[0-9]/.test(String(text || '')) && containsProfanityCore(pfNumWords(text), allowExceptions)) return true;
+            return containsProfanityCore(text, allowExceptions);
+        }
+        function containsProfanityCore(text, allowExceptions = true) {
             if (pfSikCheck(text)) return true;
             if (pfSikInside(text)) return true;
             const strictTokens = pfTokens(text, true);   // ı ve ö korunur
@@ -3301,6 +3319,29 @@ twq('config','rkuxo');
                 modal.classList.add('hidden');
                 appendChatMessage('', `🚩 ${target.name} bildirildi. Teşekkürler, yönetici inceleyecek.`, false, true);
             });
+        })();
+
+
+        // ---- Otomatik güncelleme: yeni sürüm yayınlanınca açık sayfalar kendini yeniler ----
+        (function initAutoUpdate() {
+            let baseTag = null;
+            async function getTag() {
+                try {
+                    const r = await fetch(location.pathname + '?v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+                    return r.headers.get('etag') || r.headers.get('last-modified') || null;
+                } catch (e) { return null; }
+            }
+            getTag().then((t) => { baseTag = t; });
+            setInterval(async () => {
+                if (document.visibilityState === 'hidden' || !baseTag) return;
+                const t = await getTag();
+                if (!t || t === baseTag) return;
+                const n = document.createElement('div');
+                n.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:95;padding:12px 18px;border-radius:14px;background:rgba(8,30,20,.96);border:2px solid #10b981;color:#a7f3d0;font-weight:800;font-size:15px;text-align:center';
+                n.textContent = '🔄 Site güncellendi, sayfa yenileniyor...';
+                document.body.appendChild(n);
+                setTimeout(() => location.reload(), 4000);
+            }, 120000);
         })();
 
         // 💤 Uyku modu: sekme 1 dk arka planda kalırsa ya da 3 dk dokunulmazsa oda bağlantısı kapanır, dokununca geri bağlanır
