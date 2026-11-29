@@ -767,11 +767,13 @@ twq('config','rkuxo');
             'porn','sex','amsik','gotsik','amcig','amcuk','pezeveng',
             // Ek argo/hakaret ve İngilizce küfürler
             'dalyarak','dalyarrak','dallama','hassiktir','hasiktir','kancik','kerhane','kevase',
-            'fuck','bitch','cunt','motherfucker','nigger','nigga','whore','asshole','dickhead'].map(PF_COLLAPSE);
+            'fuck','bitch','cunt','motherfucker','nigger','nigga','whore','asshole','dickhead',
+            // Bölücü / terör içerikli
+            'kurdistan','pkk','ocalan','biji','hdpkk'].map(PF_COLLAPSE);
         // Tek başına kelime olarak yasak olanlar ("tamam", "akşam", "seksen" gibi masum kelimeler etkilenmez)
         const PF_EXACT_EXTRA = ['am','ami','amı','amın','amina','amına','amini','amını','amda','amdan','amlar',
             'seks','seksi','seksler','sexy','sg','sktr','skm','skrm','skrim','skiym','siktr','skym',
-            'dick','shit','slut','cock','pussy','fck','fk','fucking','wtf'].map(PF_COLLAPSE);
+            'dick','shit','slut','cock','pussy','fck','fk','fucking','wtf','apo','abaza','abazan'].map(PF_COLLAPSE);
         // Mod panelinden eklenen yasaklı kelimeler (5 dakikada bir yenilenir)
         let PF_DYNAMIC = [];
         function pfNorm(w) {
@@ -4193,6 +4195,21 @@ twq('config','rkuxo');
             // Bu cihazda daha önce kullanılan ad sabit kalır
             let savedNick = null;
             try { savedNick = localStorage.getItem('ob_nick_base'); } catch (e) {}
+            // İlk girilen isim bu cihaza kilitlenir (isim değiştirip "Ad2" diye geri gelmek olmaz)
+            const nickSpecial = Boolean(crowned) || specialH === ADMIN_NAME_HASH || specialH === MEL_HASH;
+            let nickLocked = false;
+            if (savedNick && !nickSpecial) {
+                let savedBad = false;
+                try { savedBad = isNicknameBlocked(savedNick); } catch (e) {}
+                if (savedBad) {
+                    try { localStorage.removeItem('ob_nick_base'); localStorage.removeItem('ob_nick_typed'); } catch (e) {}
+                    savedNick = null;
+                } else if (rawName.toLocaleLowerCase('tr') !== savedNick.toLocaleLowerCase('tr')) {
+                    rawName = savedNick;
+                    nickInput.value = savedNick;
+                    nickLocked = true;
+                }
+            }
             if (rawName.length > 16) {
                 nickWarning.textContent = 'Takma ad en fazla 16 karakter olabilir.';
                 nickWarning.classList.remove('hidden');
@@ -4225,6 +4242,7 @@ twq('config','rkuxo');
             state.playerName = rawName + (crowned === 'king' ? CROWN_MARK : crowned === 'queen' ? QUEEN_MARK : crowned === 'sparkle' ? SPARKLE_MARK : '');
             try { localStorage.setItem('ob_nick_base', rawName); localStorage.setItem('ob_nick_typed', typedName); } catch (e) {}
             setTimeout(announceMyDecor, 1500);
+            if (nickLocked) setTimeout(() => appendChatMessage('', `ℹ️ Bu cihazdaki adın "${rawName}" olarak sabit, değiştirilemez.`, false, true), 2500);
             if (await runSanctionCheckin()) return;
             updatePresenceLocation(state.theme);
             countActivity('joins', state.theme);
@@ -4579,6 +4597,13 @@ twq('config','rkuxo');
         try {
             const prev = localStorage.getItem('ob_nick_typed') || localStorage.getItem('ob_nick_base');
             if (prev) document.getElementById('nickname-input').value = prev;
+            const nb = localStorage.getItem('ob_nick_base');
+            if (nb) {
+                const hint = document.createElement('p');
+                hint.className = 'text-[11px] text-slate-400 mt-1';
+                hint.textContent = '🔒 Bu cihazdaki adın sabit: ' + nb;
+                document.getElementById('nickname-input').insertAdjacentElement('afterend', hint);
+            }
         } catch (e) {}
         document.getElementById('nickname-input').addEventListener('input', () => {
             document.getElementById('nickname-warning').classList.add('hidden');
