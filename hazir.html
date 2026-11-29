@@ -745,7 +745,7 @@ twq('config','rkuxo');
             : null;
         const CLIENT_ID = 'usr_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
         let lastChatSentAt = 0;
-        let chatTimes = [], chatCooldownUntil = 0;
+        let chatTimes = [], chatCooldownUntil = 0, blockedTimes = [];
 
         let globalPresenceChannel = null;
         let queueChannel = null;
@@ -764,10 +764,20 @@ twq('config','rkuxo');
             // Hakaretler: kelimenin içinde geçse bile yakalanır ("salaksın", "aptallar", "salaksınsahil")
             'salak','aptal','gerizekali','dangalak','ahmak','embesil','serefsiz','haysiyetsiz','oglanci',
             // Cinsel içerik ve türetilmiş birleşik küfürler ("pornobagimlisi", "amsiken", "gotsiken", "sexting")
-            'porn','sex','amsik','gotsik','amcig','amcuk','pezeveng'].map(PF_COLLAPSE);
+            'porn','sex','amsik','gotsik','amcig','amcuk','pezeveng',
+            // Ek argo/hakaret ve İngilizce küfürler
+            'dalyarak','dalyarrak','dallama','hassiktir','hasiktir','kancik','kerhane','kevase',
+            'fuck','bitch','cunt','motherfucker','nigger','nigga','whore','asshole','dickhead'].map(PF_COLLAPSE);
         // Tek başına kelime olarak yasak olanlar ("tamam", "akşam", "seksen" gibi masum kelimeler etkilenmez)
         const PF_EXACT_EXTRA = ['am','ami','amı','amın','amina','amına','amini','amını','amda','amdan','amlar',
-            'seks','seksi','seksler','sexy'].map(PF_COLLAPSE);
+            'seks','seksi','seksler','sexy','sg','sktr','skm','skrm','skrim','skiym','siktr','skym',
+            'dick','shit','slut','cock','pussy','fck','fk','fucking','wtf'].map(PF_COLLAPSE);
+        // Mod panelinden eklenen yasaklı kelimeler (5 dakikada bir yenilenir)
+        let PF_DYNAMIC = [];
+        function pfNorm(w) {
+            return PF_COLLAPSE(String(w || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c')
+                .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/[^a-z0-9]/g, ''));
+        }
         // Bu köklerle başlayan kelimeler yasak (muaf olanlar hariç): "seksüel", "seksiyim"... ama "seksen" serbest
         const PF_PREFIX = [{ root: 'seks', safe: ['seksen'] }];
         // Tam kelime olarak eşleşenler (ı korunur: "sıkım" ≠ "sikim")
@@ -930,6 +940,10 @@ twq('config','rkuxo');
             }
             for (let i = 0; i < looseTokens.length - 1; i++) {
                 if (looseTokens[i] === 'amina' && looseTokens[i + 1].startsWith('ko')) return true;
+            }
+            if (PF_DYNAMIC.length) {
+                const compact = looseTokens.join('');
+                if (PF_DYNAMIC.some((b) => b && (compact.includes(b) || looseTokens.includes(b)))) return true;
             }
             for (const w of looseTokens) {
                 if (allowExceptions && ALLOWED_SLANG.has(w)) continue;
@@ -2729,6 +2743,7 @@ twq('config','rkuxo');
                     if (!payload || payload.id === CLIENT_ID) return;
                     upsertOpenWorldPlayer(payload, false);
                 })
+                .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -2923,6 +2938,7 @@ twq('config','rkuxo');
                     if (!payload || payload.id === CLIENT_ID) return;
                     upsertOpenWorldPlayer(payload, false);
                 })
+                .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -3103,6 +3119,7 @@ twq('config','rkuxo');
                     if (!payload || payload.id === CLIENT_ID) return;
                     upsertOpenWorldPlayer(payload, false);
                 })
+                .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
                 .on('broadcast', { event: 'ow_chat' }, ({ payload }) => {
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -3341,11 +3358,48 @@ twq('config','rkuxo');
                         recent_chat: msgs
                     });
                 } catch (e) { console.warn('Bildirim gönderilemedi', e); }
+                try {
+                    const ch = openWorldChannel || roomChannel;
+                    if (ch && target.id) ch.send({ type: 'broadcast', event: 'report_warn', payload: { targetId: target.id, from: CLIENT_ID } });
+                } catch (e) {}
                 modal.classList.add('hidden');
                 appendChatMessage('', `🚩 ${target.name} bildirildi. Teşekkürler, yönetici inceleyecek.`, false, true);
             });
         })();
 
+
+
+        // ---- Otomatik susturma ve şikâyet uyarısı ----
+        function selfMute(minutes, message) {
+            const until = new Date(Date.now() + minutes * 60000).toISOString();
+            try { localStorage.setItem('ob_selfmute', until); } catch (e) {}
+            applyMute(until, message, true);
+        }
+        const reportHits = {};
+        function onReportWarn(payload) {
+            if (!payload || payload.targetId !== CLIENT_ID || !payload.from) return;
+            const now = Date.now();
+            Object.keys(reportHits).forEach((k) => { if (now - reportHits[k] > 600000) delete reportHits[k]; });
+            reportHits[payload.from] = now;
+            if (Object.keys(reportHits).length >= 3) {
+                Object.keys(reportHits).forEach((k) => delete reportHits[k]);
+                selfMute(10, '⛔ Birden fazla kişi seni şikâyet etti. 10 dakika boyunca yazamazsın. Devam edersen banlanacaksın.');
+            } else {
+                triggerAdminWarningModal('⚠️ Şikâyet yedin, dikkatli davran, sonu iyi olmayacak.', 5);
+            }
+        }
+        async function loadBannedWords() {
+            if (!sbClient) return;
+            try {
+                const { data } = await sbClient.rpc('get_banned_words');
+                if (Array.isArray(data)) { PF_DYNAMIC = data.map(pfNorm).filter((w) => w.length >= 2); try { nickCache.clear(); } catch (e) {} }
+            } catch (e) {}
+        }
+        setTimeout(loadBannedWords, 1500);
+        setInterval(loadBannedWords, 300000);
+        setTimeout(() => {
+            try { const u = localStorage.getItem('ob_selfmute'); if (u && new Date(u).getTime() > Date.now()) applyMute(u, null, false); } catch (e) {}
+        }, 2500);
 
         // ---- Otomatik güncelleme: yeni sürüm yayınlanınca açık sayfalar kendini yeniler ----
         (function initAutoUpdate() {
@@ -4314,6 +4368,7 @@ twq('config','rkuxo');
 
             roomChannel = sbClient.channel(roomId, { config: { private: true } });
             roomChannel
+                .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
                 .on('broadcast', { event: 'chat_msg' }, ({ payload }) => {
                     if (!payload || payload.senderId === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -4408,6 +4463,7 @@ twq('config','rkuxo');
                 }
             }
 
+            try { if (roomChannel && partner && (partner.id || partner.senderId)) roomChannel.send({ type: 'broadcast', event: 'report_warn', payload: { targetId: partner.id || partner.senderId, from: CLIENT_ID } }); } catch (e) {}
             document.getElementById('report-modal').classList.add('hidden');
             document.getElementById('report-note-input').value = '';
             standUp(true);
@@ -4642,6 +4698,12 @@ twq('config','rkuxo');
 
             if (containsProfanity(text, true)) {
                 appendChatMessage('', '⚠️ Mesajınız topluluk kurallarına aykırı kelimeler içerdiği için gönderilmedi.', false, true);
+                blockedTimes = blockedTimes.filter((t) => now - t < 600000);
+                blockedTimes.push(now);
+                if (blockedTimes.length >= 3) {
+                    blockedTimes = [];
+                    selfMute(5, '🔇 Küfürlü mesajların engellendi. 5 dakika boyunca yazamazsın. Tekrarı olursa yönetici tarafından banlanabilirsin.');
+                }
                 return;
             }
 

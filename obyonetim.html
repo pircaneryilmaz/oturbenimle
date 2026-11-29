@@ -71,6 +71,15 @@
                 <button type="button" id="btn-broadcast" class="btn bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded text-sm font-bold whitespace-nowrap">Herkese Gönder</button>
             </div>
 
+            <div class="card p-3 flex flex-col gap-2">
+                <div class="text-sm font-semibold text-rose-300">🚫 Yasaklı Kelimeler <span class="text-xs text-slate-400 font-normal">(eklediğin kelime isimlerde ve mesajlarda 5 dk içinde herkeste engellenir)</span></div>
+                <div class="flex gap-2">
+                    <input id="bw-input" maxlength="40" placeholder="kelime yaz (ör: kotukelime)" class="flex-1 bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100">
+                    <button type="button" id="btn-bw-add" class="btn bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded text-sm font-bold whitespace-nowrap">Ekle</button>
+                </div>
+                <div id="bw-list" class="flex flex-wrap gap-1.5 text-xs"></div>
+            </div>
+
             <div class="card">
                 <div class="flex gap-1 border-b border-slate-800 px-2 overflow-x-auto">
                     <button type="button" class="tab active" data-tab="live">🟢 Canlı</button>
@@ -293,6 +302,33 @@
             if (!text) return;
             if (await sendMod('admin_broadcast', { text })) { setStatus('📢 Mesaj herkese gönderildi.'); inp.value = ''; }
         });
+        async function loadBw() {
+            const box = document.getElementById('bw-list');
+            try {
+                const { data } = await sb.rpc('get_banned_words');
+                box.replaceChildren();
+                (data || []).forEach((w) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200';
+                    chip.textContent = w + ' ';
+                    const x = document.createElement('button');
+                    x.type = 'button'; x.textContent = '✕'; x.className = 'text-rose-400 hover:text-rose-300';
+                    x.addEventListener('click', async () => { const r = await sb.rpc('admin_remove_banned_word', { p_word: w }); if (r.error) setStatus('Silinemedi: ' + r.error.message, true); loadBw(); });
+                    chip.appendChild(x); box.appendChild(chip);
+                });
+                if (!(data || []).length) box.textContent = 'Henüz eklenmiş kelime yok.';
+            } catch (e) {}
+        }
+        document.getElementById('btn-bw-add').addEventListener('click', async () => {
+            const inp = document.getElementById('bw-input');
+            const w = inp.value.trim();
+            if (w.length < 2) return;
+            const r = await sb.rpc('admin_add_banned_word', { p_word: w });
+            if (r.error) { setStatus('Eklenemedi: ' + r.error.message, true); return; }
+            inp.value = ''; setStatus('🚫 "' + w + '" yasaklı kelimelere eklendi.'); loadBw();
+        });
+        document.getElementById('bw-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-bw-add').click(); });
+        setTimeout(loadBw, 1500);
         document.getElementById('broadcast-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-broadcast').click(); });
 
         async function syncUsers() {
