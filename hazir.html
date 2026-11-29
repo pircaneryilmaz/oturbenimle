@@ -2161,6 +2161,7 @@ twq('config','rkuxo');
 
         function upsertOpenWorldPlayer(playerData, isMe = false) {
             if (!playerData || !playerData.id) return;
+            if (!isMe && playerData.ja) { const isNew = !owJoinAt[playerData.id]; owJoinAt[playerData.id] = playerData.ja; if (isNew) owEnforceCapSoon(3000); }
             if (!isMe && playerData.name && cleanNick(playerData.name) !== playerData.name) playerData = Object.assign({}, playerData, { name: 'Misafir' });
             const existing = state.owPlayers[playerData.id];
             if (existing) {
@@ -2628,6 +2629,8 @@ twq('config','rkuxo');
         // ==========================================
         const ROOM_CAPACITY = 8;
         function enterCampfireGroup(shard = 1) {
+            state.roomJoinedAt = Date.now();
+            setTimeout(() => owEnforceCapSoon(1000), 4000);
             cancelMatchmaking();
             state.roomShard = shard;
             updatePresenceLocation('campfire');
@@ -2820,6 +2823,8 @@ twq('config','rkuxo');
         }
 
         function enterClubMulti(shard = 1) {
+            state.roomJoinedAt = Date.now();
+            setTimeout(() => owEnforceCapSoon(1000), 4000);
             state.roomShard = shard;
             updatePresenceLocation('club');
             cancelMatchmaking();
@@ -2925,8 +2930,35 @@ twq('config','rkuxo');
                 isDancing: Boolean(state.clubDancing),
                 seat: state.mySit,
                 seated: state.mySit >= 0,
-                adm: Boolean(state.isAdminMode)
+                adm: Boolean(state.isAdminMode),
+                ja: state.roomJoinedAt || 0
             };
+        }
+        // ---- Sıkı oda sınırı: odaya en son girenler 8'i aşarsa bir sonraki odaya geçer ----
+        const owJoinAt = {};
+        let owCapTimer = null;
+        function owEnforceCapSoon(delay) {
+            clearTimeout(owCapTimer);
+            owCapTimer = setTimeout(owEnforceCap, delay || 3000);
+        }
+        function owEnforceCap() {
+            if (!openWorldChannel || state.isAdminMode) return;
+            const multi = (state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club' || state.beachMulti;
+            if (!multi) return;
+            const shard = state.roomShard || 1;
+            if (shard >= 30) return;
+            const list = Object.values(state.owPlayers).filter((p) => p && !p.adm).map((p) => ({
+                id: p.id,
+                ja: p.id === CLIENT_ID ? (state.roomJoinedAt || 0) : (owJoinAt[p.id] || 0)
+            }));
+            if (list.length <= ROOM_CAPACITY) return;
+            list.sort((a, b) => (a.ja || 9e15) - (b.ja || 9e15) || String(a.id).localeCompare(String(b.id)));
+            const rank = list.findIndex((x) => x.id === CLIENT_ID);
+            if (rank < ROOM_CAPACITY) return;
+            appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true);
+            if (state.theme === 'campfire') enterCampfireGroup(shard + 1);
+            else if (state.theme === 'club') enterClubMulti(shard + 1);
+            else if (state.beachMulti) enterBeachMulti(shard + 1);
         }
         function owSayHello() {
             try { if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'ow_hello', payload: owPayload() }); } catch (e) {}
@@ -2964,6 +2996,8 @@ twq('config','rkuxo');
         }
 
         function enterBeachMulti(shard = 1) {
+            state.roomJoinedAt = Date.now();
+            setTimeout(() => owEnforceCapSoon(1000), 4000);
             state.roomShard = shard;
             updatePresenceLocation('beach');
             cancelMatchmaking();
@@ -3112,6 +3146,7 @@ twq('config','rkuxo');
         // Her 45 sn'de konumumu tekrar gönder: kimse ekrandan silinmesin (Realtime yükü için seyrek)
         setInterval(() => {
             if (document.visibilityState === 'hidden') return;
+            owEnforceCap();
             try {
                 if (!openWorldChannel || !state.owPlayers[CLIENT_ID]) return;
                 if ((state.theme === 'campfire' && !state.cfPrivateMode) || state.beachMulti || state.theme === 'club') {
