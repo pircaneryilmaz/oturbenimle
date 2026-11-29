@@ -3213,6 +3213,16 @@ twq('config','rkuxo');
             owBroadcastMe(); updateOwSitButton(true);
         }
         document.getElementById('btn-ow-sit').addEventListener('click', owSitToggle);
+        // Durunca son konumu bir kez gönder (yürüme bilgisi seyrek gidiyor, son nokta kaybolmasın)
+        setInterval(() => {
+            try {
+                if (!openWorldChannel || !state.owPlayers[CLIENT_ID] || document.visibilityState === 'hidden') return;
+                if (Math.hypot(state.owPos.x - lastSentOwPos.x, state.owPos.z - lastSentOwPos.z) > 0.08 && performance.now() - lastOwBroadcast > 1200) {
+                    lastOwBroadcast = performance.now();
+                    owBroadcastMe();
+                }
+            } catch (e) {}
+        }, 1500);
         // Her 45 sn'de konumumu tekrar gönder: kimse ekrandan silinmesin (Realtime yükü için seyrek)
         setInterval(() => {
             if (document.visibilityState === 'hidden') return;
@@ -3523,7 +3533,7 @@ twq('config','rkuxo');
             if (d < 1.15) { nx = (nx / (d || 1)) * 1.15; nz = ((nz || 0.01) / (d || 1)) * 1.15; }
             state.owPos.x = nx; state.owPos.z = nz;
             me.targetX = nx; me.targetZ = nz; me.homeX = nx; me.homeZ = nz;
-            if (openWorldChannel && Math.hypot(nx - lastSentOwPos.x, nz - lastSentOwPos.z) > 0.08 && performance.now() - lastOwBroadcast > 400) {
+            if (openWorldChannel && Math.hypot(nx - lastSentOwPos.x, nz - lastSentOwPos.z) > 0.08 && performance.now() - lastOwBroadcast > 1200) {
                 lastOwBroadcast = performance.now();
                 owBroadcastMe();
             }
@@ -5013,7 +5023,7 @@ twq('config','rkuxo');
                     me.sprite.position.y = 0.95 + Math.abs(Math.sin(t * 14)) * 0.09;
 
                     const movedDist = Math.hypot(state.owPos.x - lastSentOwPos.x, state.owPos.z - lastSentOwPos.z);
-                    if (openWorldChannel && movedDist > 0.08 && performance.now() - lastOwBroadcast > 400) {
+                    if (openWorldChannel && movedDist > 0.08 && performance.now() - lastOwBroadcast > 1200) {
                         lastOwBroadcast = performance.now();
                         lastSentOwPos = { x: state.owPos.x, z: state.owPos.z };
                         openWorldChannel.send({
