@@ -3423,6 +3423,7 @@ twq('config','rkuxo');
         setTimeout(loadBannedWords, 1500);
         setInterval(loadBannedWords, 300000);
         setTimeout(() => {
+            try { if (!localStorage.getItem('ob_sm_reset1')) { localStorage.removeItem('ob_selfmute'); localStorage.setItem('ob_sm_reset1', '1'); } } catch (e) {}
             try { const u = localStorage.getItem('ob_selfmute'); if (u && new Date(u).getTime() > Date.now()) applyMute(u, null, false); } catch (e) {}
         }, 2500);
 
@@ -4746,12 +4747,6 @@ twq('config','rkuxo');
 
             if (containsProfanity(text, true)) {
                 appendChatMessage('', '⚠️ Mesajınız topluluk kurallarına aykırı kelimeler içerdiği için gönderilmedi.', false, true);
-                blockedTimes = blockedTimes.filter((t) => now - t < 600000);
-                blockedTimes.push(now);
-                if (blockedTimes.length >= 3) {
-                    blockedTimes = [];
-                    selfMute(5, '🔇 Küfürlü mesajların engellendi. 5 dakika boyunca yazamazsın. Tekrarı olursa yönetici tarafından banlanabilirsin.');
-                }
                 return;
             }
 
