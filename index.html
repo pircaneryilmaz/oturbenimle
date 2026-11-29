@@ -6048,7 +6048,9 @@ twq('config','rkuxo');
             if (!parent) return;
             const txt = badge.textContent || '';
             const crown = txt.includes(CROWN_MARK) ? 'king' : txt.includes(QUEEN_MARK) ? 'queen' : txt.includes(SPARKLE_MARK) ? 'sparkle' : '';
-            const d = decorMap[baseNick(txt)] || null;
+            let d = decorMap[baseNick(txt)] || null;
+            // Admin etiketi sadece taçlı gerçek admin isminde görünür (adı "Can" olan herkese değil)
+            if (d && d.label === 'Admin' && crown !== 'king') d = null;
             const sig = crown + '|' + (d ? (d.icon || '') + '|' + (d.label || '') : '');
             if (badge.dataset.deco === sig && (sig === '|' || (badge.previousElementSibling && badge.previousElementSibling.classList.contains('ob-deco')))) return;
             badge.dataset.deco = sig;
