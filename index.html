@@ -3988,6 +3988,14 @@ twq('config','rkuxo');
                 untilEl.textContent = 'Süre: Süresiz';
             }
             document.getElementById('ban-screen').classList.remove('hidden');
+            // Yönetici banı kaldırırsa ekran kendiliğinden açılsın
+            if (!window.__banPoll) window.__banPoll = setInterval(async () => {
+                try {
+                    if (!sbClient) return;
+                    const { data, error } = await sbClient.rpc('visitor_checkin', { p_client_id: CLIENT_ID, p_name: state.playerName || '', p_theme: state.theme || '', p_marker: banId || null });
+                    if (!error && data && !data.banned) { try { localStorage.removeItem(BAN_MARKER_KEY); } catch (e) {} location.reload(); }
+                } catch (e) {}
+            }, 20000);
         }
 
         function isMutedNow() {
