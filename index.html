@@ -324,6 +324,7 @@
 a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
 twq('config','rkuxo');
 </script>
+<style>#btn-report-partner{display:none!important}#top-hud>div:first-child{display:none!important}#top-hud{justify-content:flex-end!important}</style>
 </head>
 <body>
 
@@ -679,6 +680,7 @@ twq('config','rkuxo');
                     <option value="Spam / Reklam">Spam / Reklam</option>
                     <option value="Diğer">Diğer</option>
                 </select>
+                <textarea id="room-report-note" maxlength="200" rows="2" placeholder="Ne oldu? Kısaca yaz (zorunlu)" class="pixel-input w-full px-3 py-2 text-xs text-white resize-none"></textarea>
                 <button type="button" id="btn-send-room-report" class="pixel-btn w-full py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold pixel-title text-xs">Bildir</button>
             </div>
         </div>
@@ -3355,8 +3357,13 @@ twq('config','rkuxo');
             document.getElementById('btn-send-room-report').addEventListener('click', async () => {
                 if (!target) return;
                 if (Date.now() - lastReportAt < 20000) { appendChatMessage('', '⏳ Biraz bekleyip tekrar bildirebilirsin.', false, true); modal.classList.add('hidden'); return; }
+                const noteEl = document.getElementById('room-report-note');
+                const note = (noteEl.value || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+                if (note.length < 5) { noteEl.classList.add('ring-2', 'ring-rose-500'); noteEl.placeholder = 'Lütfen neden bildirdiğini yaz (en az 5 harf)'; noteEl.focus(); return; }
+                noteEl.classList.remove('ring-2', 'ring-rose-500');
                 lastReportAt = Date.now();
-                const reason = document.getElementById('room-report-reason').value;
+                const reason = document.getElementById('room-report-reason').value + ' — ' + note;
+                noteEl.value = '';
                 const msgs = (chatById[target.id] || []).join(' | ') || state.recentMessages.join(' | ');
                 try {
                     if (sbClient) await sbClient.from('reports').insert({
