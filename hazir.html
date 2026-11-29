@@ -676,6 +676,7 @@ twq('config','rkuxo');
                 <select id="room-report-reason" class="pixel-input w-full px-3 py-2 text-xs text-white">
                     <option value="Hakaret / Küfür">Hakaret / Küfür</option>
                     <option value="Uygunsuz isim">Uygunsuz isim</option>
+                    <option value="Cinsel taciz / Rahatsız etme">🚨 Cinsel taciz / Rahatsız etme</option>
                     <option value="Taciz / Uygunsuz Davranış">Taciz / Uygunsuz Davranış</option>
                     <option value="Spam / Reklam">Spam / Reklam</option>
                     <option value="Diğer">Diğer</option>
@@ -2441,7 +2442,7 @@ twq('config','rkuxo');
         // ==========================================
         // 6. SOHBET, MENÜ VE ORTAM DEĞİŞTİRME
         // ==========================================
-        function appendChatMessage(senderName, text, isMe = false, isSystem = false) {
+        function appendChatMessage(senderName, text, isMe = false, isSystem = false, senderId = null) {
             const feed = document.getElementById('chat-feed');
             const row = document.createElement('div');
             if (isSystem) {
@@ -2459,6 +2460,11 @@ twq('config','rkuxo');
 
                 row.appendChild(nameSpan);
                 row.appendChild(msgSpan);
+                if (!isMe && senderId) {
+                    row.style.cursor = 'pointer';
+                    row.title = 'Bildirmek için dokun';
+                    row.addEventListener('click', () => { try { if (window.owReportMessage) window.owReportMessage(senderId, senderName, text); } catch (e) {} });
+                }
                 state.recentMessages.push(`${senderName}: ${text}`);
                 if (state.recentMessages.length > 10) state.recentMessages.shift();
             }
@@ -2758,7 +2764,7 @@ twq('config','rkuxo');
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
                     showOpenWorldBubble(payload.id, payload.text);
-                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false, false, payload.id);
                     rememberChatOf(payload.id, cleanNick(payload.name), payload.text);
                 })
                 .on('broadcast', { event: 'cf_video' }, ({ payload }) => { if (payload) receiveVideo(payload); })
@@ -2953,7 +2959,7 @@ twq('config','rkuxo');
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
                     showOpenWorldBubble(payload.id, payload.text);
-                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false, false, payload.id);
                     rememberChatOf(payload.id, cleanNick(payload.name), payload.text);
                 })
                 .subscribe(async (status) => {
@@ -3134,7 +3140,7 @@ twq('config','rkuxo');
                     if (!payload || payload.id === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
                     showOpenWorldBubble(payload.id, payload.text);
-                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false, false, payload.id);
                     rememberChatOf(payload.id, cleanNick(payload.name), payload.text);
                 })
                 .on('broadcast', { event: 'beach_fish' }, ({ payload }) => {
@@ -3332,7 +3338,19 @@ twq('config','rkuxo');
             const modal = document.getElementById('room-report-modal');
             const list = document.getElementById('room-report-list');
             const form = document.getElementById('room-report-form');
-            let target = null, lastReportAt = 0;
+            let target = null, lastReportAt = 0, pickedMsg = '';
+            window.owReportMessage = (id, name, text) => {
+                target = { id, name: name || 'Misafir' };
+                pickedMsg = text || '';
+                list.replaceChildren();
+                const q = document.createElement('p');
+                q.className = 'text-xs text-slate-200 bg-slate-800/80 rounded px-2 py-1.5 break-words';
+                q.textContent = `💬 ${target.name}: ${pickedMsg}`;
+                list.appendChild(q);
+                document.getElementById('room-report-target').textContent = target.name;
+                form.classList.remove('hidden');
+                modal.classList.remove('hidden');
+            };
             function roomPeople() {
                 const out = [];
                 Object.values(state.owPlayers || {}).forEach((p) => { if (p && !p.isMe && p.id !== CLIENT_ID) out.push({ id: p.id, name: p.name || 'Misafir' }); });
@@ -3340,6 +3358,7 @@ twq('config','rkuxo');
                 return out;
             }
             document.getElementById('btn-room-report').addEventListener('click', () => {
+                pickedMsg = '';
                 const people = roomPeople();
                 list.replaceChildren();
                 form.classList.add('hidden');
@@ -3374,7 +3393,8 @@ twq('config','rkuxo');
                 lastReportAt = Date.now();
                 const reason = document.getElementById('room-report-reason').value + ' — ' + note;
                 noteEl.value = '';
-                const msgs = (chatById[target.id] || []).join(' | ') || state.recentMessages.join(' | ');
+                const msgs = (pickedMsg ? '📌 ' + target.name + ': ' + pickedMsg + ' || ' : '') + ((chatById[target.id] || []).join(' | ') || state.recentMessages.join(' | '));
+                pickedMsg = '';
                 try {
                     if (sbClient) await sbClient.from('reports').insert({
                         reporter_name: state.playerName,
@@ -4416,7 +4436,7 @@ twq('config','rkuxo');
                     if (containsProfanity(payload.text, true)) return;
                     const partnerIdx = state.mySeatIndex === 0 ? 1 : 0;
                     showSpeechBubble(partnerIdx, payload.text);
-                    appendChatMessage(cleanNick(payload.name), payload.text, false);
+                    appendChatMessage(cleanNick(payload.name), payload.text, false, false, payload.senderId);
                     rememberChatOf(payload.senderId, cleanNick(payload.name), payload.text);
                 })
                 .on('broadcast', { event: 'treat_event' }, ({ payload }) => {
