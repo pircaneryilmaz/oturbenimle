@@ -2952,7 +2952,7 @@ twq('config','rkuxo');
                 ja: p.id === CLIENT_ID ? (state.roomJoinedAt || 0) : (owJoinAt[p.id] || 0)
             }));
             if (list.length <= ROOM_CAPACITY) return;
-            list.sort((a, b) => (a.ja || 9e15) - (b.ja || 9e15) || String(a.id).localeCompare(String(b.id)));
+            list.sort((a, b) => (a.ja || 0) - (b.ja || 0) || String(a.id).localeCompare(String(b.id)));
             const rank = list.findIndex((x) => x.id === CLIENT_ID);
             if (rank < ROOM_CAPACITY) return;
             appendChatMessage('', `Oda ${shard} dolu, Oda ${shard + 1}'e alınıyorsun...`, false, true);
