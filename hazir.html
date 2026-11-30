@@ -6410,11 +6410,11 @@ twq('config','rkuxo');
             const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Kapat');
             x.style.cssText = 'border:0;background:transparent;color:#fde68a;cursor:pointer;font-size:12px;padding:0 2px';
             x.addEventListener('click', () => { w.remove(); try { sessionStorage.setItem('ob_ev_hide', '1'); } catch (e) {} });
-            w.append(t, cd, btn, x);
+            w.append(t, cd, x);
         } else {
             const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px';
             const l = document.createElement('div'); l.style.cssText = 'display:flex;flex-direction:column;align-items:center'; const s2 = document.createElement('span'); s2.textContent = 'Başlamasına'; s2.style.cssText = 'font-size:12px;opacity:.8';
-            l.append(s2, cd); row.append(l, btn); w.append(t, row);
+            l.append(s2, cd); row.append(l); w.append(t, row);
         }
         return { w, cd };
     };
