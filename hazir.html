@@ -2847,6 +2847,7 @@ twq('config','rkuxo');
                 (owSayBye(openWorldChannel), sbClient.removeChannel(openWorldChannel));
                 openWorldChannel = null;
             }
+            try { stopVideo(null, false, true); } catch (e) {}
             state.cfPrivateMode = true;
             state.owPlayers = {};
             state.roomId = roomId;
@@ -4467,6 +4468,8 @@ twq('config','rkuxo');
             roomChannel = sbClient.channel(roomId, { config: { private: true } });
             roomChannel
                 .on('broadcast', { event: 'report_warn' }, ({ payload }) => onReportWarn(payload))
+                .on('broadcast', { event: 'cf_video' }, ({ payload }) => { if (payload && state.cfPrivateMode) receiveVideo(payload); })
+                .on('broadcast', { event: 'cf_video_stop' }, ({ payload }) => { if (state.cfPrivateMode) stopVideo(payload && payload.name, false); })
                 .on('broadcast', { event: 'chat_msg' }, ({ payload }) => {
                     if (!payload || payload.senderId === CLIENT_ID) return;
                     if (containsProfanity(payload.text, true)) return;
@@ -5130,8 +5133,10 @@ twq('config','rkuxo');
                 if (state.theme === 'club') updateClubTableButton();
 
                 const me = state.owPlayers[CLIENT_ID];
-                controls.target.x += (me.x - controls.target.x) * 0.12;
-                controls.target.z += (me.z - controls.target.z) * 0.12;
+                if (me && state.theme !== 'campfire') { // kampta kamerayı initCameraReturn yönetir (çakışma kamerayı bozuyordu)
+                    controls.target.x += (me.x - controls.target.x) * 0.12;
+                    controls.target.z += (me.z - controls.target.z) * 0.12;
+                }
             } else {
                 avatarObjects.forEach((av, idx) => {
                     if (!av || !av.sprite) return;
@@ -5629,7 +5634,7 @@ twq('config','rkuxo');
             movie.current = null; movie.joined = false;
             renderMovieOverlay();
             if (!silent && byName) appendChatMessage('', `🎬 ${String(byName).replace(/[⁠⁡⁢]/g, '')} videoyu kapattı.`, false, true);
-            if (broadcast && openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'cf_video_stop', payload: { name: state.playerName } });
+            if (broadcast && (openWorldChannel || roomChannel)) (openWorldChannel || roomChannel).send({ type: 'broadcast', event: 'cf_video_stop', payload: { name: state.playerName } });
         }
         function openVideoPrompt() {
             let m = document.getElementById('video-modal');
@@ -5660,7 +5665,7 @@ twq('config','rkuxo');
                     if (!id) { err.textContent = 'Geçerli bir YouTube linki değil.'; err.style.display = 'block'; return; }
                     if (isMutedNow && isMutedNow()) { err.textContent = 'Susturulmuşken video açamazsın.'; err.style.display = 'block'; return; }
                     const payload = { videoId: id, startAt: Date.now() + 1500, by: state.playerName };
-                    if (openWorldChannel) openWorldChannel.send({ type: 'broadcast', event: 'cf_video', payload });
+                    if (openWorldChannel || roomChannel) (openWorldChannel || roomChannel).send({ type: 'broadcast', event: 'cf_video', payload });
                     receiveVideo(payload);
                     movie.joined = true;
                     renderMovieOverlay();
@@ -5680,7 +5685,7 @@ twq('config','rkuxo');
             renderer.domElement.addEventListener('pointerdown', (e) => { dx = e.clientX; dy = e.clientY; });
             renderer.domElement.addEventListener('pointerup', (e) => {
                 if (Math.hypot(e.clientX - dx, e.clientY - dy) > 8) return;
-                if (state.theme !== 'campfire' || state.cfPrivateMode || !movie.mesh) return;
+                if (state.theme !== 'campfire' || !movie.mesh) return;
                 const r = renderer.domElement.getBoundingClientRect();
                 ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1; ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
                 ray.setFromCamera(ndc, camera);
@@ -5692,7 +5697,7 @@ twq('config','rkuxo');
         function tickMovie() {
             const o = movie.overlay;
             if (!o) return;
-            const show = movie.current && state.theme === 'campfire' && !state.cfPrivateMode && movie.mesh &&
+            const show = movie.current && state.theme === 'campfire' && movie.mesh &&
                 document.getElementById('lobby-modal').classList.contains('hidden');
             if (!show) { o.style.display = 'none'; return; }
             const r = renderer.domElement.getBoundingClientRect();
@@ -6375,7 +6380,7 @@ twq('config','rkuxo');
                 requestAnimationFrame(loop);
                 if (!home.set || dragging || Date.now() - lastTouch < 4000) return;
                 const me = state.owPlayers && state.owPlayers[CLIENT_ID];
-                if (me && ((state.theme === 'campfire' && !state.cfPrivateMode) || (state.theme === 'beach' && state.beachMulti))) {
+                if (me && (state.theme === 'campfire' || (state.theme === 'beach' && state.beachMulti))) {
                     const isCamp = state.theme === 'campfire';
                     const off = home.pos.clone().sub(home.target).multiplyScalar(isCamp ? 1.6 : 1.35);
                     // Kampta herkes oturduğu için kamera tüm çemberi gösterir; sadece işemeye/mangala gidince kişiyi takip eder
