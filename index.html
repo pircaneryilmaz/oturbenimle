@@ -4091,6 +4091,7 @@ twq('config','rkuxo');
                 .on('broadcast', { event: 'admin_unmute' }, ({ payload }) => {
                     if (payload && payload.targetId === CLIENT_ID) { state.mutedUntil = 0; refreshMuteUi(); appendChatMessage('', '🔊 Susturman kaldırıldı.', false, true); }
                 })
+                .on('broadcast', { event: 'ad_banner' }, ({ payload }) => applyAdBanner(payload))
                 .on('broadcast', { event: 'admin_ban' }, ({ payload }) => {
                     if (payload && payload.targetId === CLIENT_ID) showBanScreen(payload.until, payload.message, payload.banId);
                 })
@@ -5518,8 +5519,49 @@ twq('config','rkuxo');
             screen.material = new THREE.MeshBasicMaterial({ map: tex });
             environmentGroup.add(g);
             movie.mesh = screen;
+            try { addAdBanner(cx, cy - H / 2, cz, frameMat); } catch (e) {}
             movie.corners = [[cx - W / 2, cy + H / 2, cz], [cx + W / 2, cy + H / 2, cz], [cx - W / 2, cy - H / 2, cz], [cx + W / 2, cy - H / 2, cz]].map((a) => new THREE.Vector3(...a));
         }
+        // ---- Reklam panosu: perdenin sağında küçük ikinci perde ----
+        var adBanner = { mesh: null, group: null, visible: false, link: 'https://x.com/yokyeredelirme' };
+        function addAdBanner(midX, perdeBottomY, cz, frameMat) {
+            // Telefonda perdenin yanı ekran dışında kalıyor; perdenin hemen altına, ortaya küçük perde
+            const W = 1.62, H = 1.0, cx = midX, cy = perdeBottomY - 0.3 - H / 2;
+            const g = new THREE.Group();
+            const c = document.createElement('canvas'); c.width = 440; c.height = 272;
+            const x = c.getContext('2d');
+            x.fillStyle = '#f1f5f9'; x.fillRect(0, 0, 440, 272);
+            x.fillStyle = '#f59e0b'; x.beginPath(); x.roundRect(150, 26, 140, 34, 17); x.fill();
+            x.fillStyle = '#fff'; x.font = 'bold 18px sans-serif'; x.textAlign = 'center'; x.fillText('REKLAM ALANI', 220, 50);
+            x.fillStyle = '#1e293b'; x.font = 'bold 30px sans-serif'; x.fillText('Burada reklamın', 220, 118); x.fillText('olsun 📣', 220, 156);
+            x.fillStyle = '#2563eb'; x.font = 'bold 22px sans-serif'; x.fillText('@yokyeredelirme', 220, 206);
+            x.fillStyle = '#64748b'; x.font = '17px sans-serif'; x.fillText('dokun, yaz', 220, 236);
+            const screen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+            screen.position.set(cx, cy, cz);
+            g.add(screen);
+            const top = new THREE.Mesh(new THREE.BoxGeometry(W + 0.24, 0.12, 0.1), frameMat); top.position.set(cx, cy + H / 2 + 0.06, cz - 0.02); g.add(top);
+            const bot = new THREE.Mesh(new THREE.BoxGeometry(W + 0.24, 0.12, 0.1), frameMat); bot.position.set(cx, cy - H / 2 - 0.06, cz - 0.02); g.add(bot);
+            [-1, 1].forEach((sd) => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, cy + H / 2 + 0.08, 0.1), frameMat);
+                leg.position.set(cx + sd * (W / 2 + 0.09), (cy + H / 2 + 0.08) / 2, cz - 0.04);
+                g.add(leg);
+            });
+            g.visible = adBanner.visible;
+            environmentGroup.add(g);
+            adBanner.mesh = screen; adBanner.group = g;
+        }
+        function applyAdBanner(cfg) {
+            if (!cfg) return;
+            adBanner.visible = Boolean(cfg.visible);
+            if (cfg.link && /^https:\/\//.test(cfg.link)) adBanner.link = cfg.link;
+            if (adBanner.group) adBanner.group.visible = adBanner.visible;
+        }
+        async function loadAdBanner() {
+            if (!sbClient) return;
+            try { const { data } = await sbClient.rpc('get_ad_banner'); applyAdBanner(data); } catch (e) {}
+        }
+        setTimeout(loadAdBanner, 1200);
+        setInterval(loadAdBanner, 300000);
         function parseYouTubeId(url) {
             const u = String(url || '').trim();
             const m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/) || u.match(/^([\w-]{11})$/);
@@ -5632,6 +5674,7 @@ twq('config','rkuxo');
                 const r = renderer.domElement.getBoundingClientRect();
                 ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1; ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
                 ray.setFromCamera(ndc, camera);
+                if (adBanner.mesh && adBanner.visible && adBanner.group && adBanner.group.visible && ray.intersectObject(adBanner.mesh, false).length) { try { window.open(adBanner.link, '_blank', 'noopener'); } catch (er) {} return; }
                 if (ray.intersectObject(movie.mesh, false).length) openVideoPrompt();
             });
         })();
