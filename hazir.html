@@ -6457,5 +6457,21 @@ twq('config','rkuxo');
     const iv = setInterval(tick, 1000); tick();
 })();
 </script>
+<script>
+// Odun at / ateşten atla / mangalı yelle: 5 sn bekleme (spam ve mesaj kotası için)
+(function () {
+    const IDS = ['btn-throw-wood', 'btn-jump-fire', 'btn-fan-grill'];
+    const until = {};
+    document.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('#' + IDS.join(',#')) : null;
+        if (!b) return;
+        const now = Date.now();
+        if (until[b.id] && now < until[b.id]) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+        until[b.id] = now + 5000;
+        b.style.opacity = '0.45'; b.style.pointerEvents = 'none';
+        setTimeout(() => { b.style.opacity = ''; b.style.pointerEvents = ''; }, 5000);
+    }, true);
+})();
+</script>
 </body>
 </html>
