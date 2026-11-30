@@ -6404,7 +6404,7 @@ twq('config','rkuxo');
         if (!compact) t.style.cssText = 'font-weight:700;font-size:15px';
         const cd = document.createElement('span'); cd.style.cssText = compact ? 'font-variant-numeric:tabular-nums;color:#fff' : 'font:700 22px monospace;color:#fff;letter-spacing:1px';
         const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = compact ? '📅' : '📅 Takvime ekle'; btn.title = 'Takvime ekle';
-        btn.style.cssText = compact ? 'border:0;background:transparent;font-size:14px;cursor:pointer;padding:0 2px' : 'align-self:flex-start;padding:7px 12px;border-radius:6px;border:0;background:#f59e0b;color:#422006;font-weight:700;cursor:pointer';
+        btn.style.cssText = compact ? 'border:0;background:transparent;font-size:14px;cursor:pointer;padding:0 2px' : 'padding:8px 14px;border-radius:6px;border:0;background:#f59e0b;color:#422006;font-weight:700;cursor:pointer';
         btn.addEventListener('click', (e) => { e.stopPropagation(); ics(); });
         if (compact) {
             const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Kapat');
@@ -6412,17 +6412,32 @@ twq('config','rkuxo');
             x.addEventListener('click', () => { w.remove(); try { sessionStorage.setItem('ob_ev_hide', '1'); } catch (e) {} });
             w.append(t, cd, btn, x);
         } else {
-            const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap';
-            const l = document.createElement('div'); l.style.cssText = 'display:flex;flex-direction:column'; const s2 = document.createElement('span'); s2.textContent = 'Başlamasına'; s2.style.cssText = 'font-size:12px;opacity:.8';
+            const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px';
+            const l = document.createElement('div'); l.style.cssText = 'display:flex;flex-direction:column;align-items:center'; const s2 = document.createElement('span'); s2.textContent = 'Başlamasına'; s2.style.cssText = 'font-size:12px;opacity:.8';
             l.append(s2, cd); row.append(l, btn); w.append(t, row);
         }
         return { w, cd };
     };
-    const lobby = document.querySelector('#lobby-modal > div');
-    const A = mk(false); if (lobby) lobby.insertBefore(A.w, lobby.children[1] || null);
+    // Pop-up: oturum başına bir kez, kocaman kapat butonu
+    const A = mk(false);
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px';
+    const box = document.createElement('div');
+    box.style.cssText = 'position:relative;width:100%;max-width:360px;background:#111827;border:2px solid #f59e0b;border-radius:14px;padding:22px 16px 16px;display:flex;flex-direction:column;gap:12px;text-align:center';
+    const big = document.createElement('div'); big.textContent = '🔥'; big.style.cssText = 'font-size:42px;line-height:1';
+    A.w.style.background = 'transparent'; A.w.style.border = '0'; A.w.style.padding = '0'; A.w.style.alignItems = 'center';
+    const close = () => { ov.remove(); try { sessionStorage.setItem('ob_ev_pop', '1'); } catch (e) {} };
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Kapat');
+    x.style.cssText = 'position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:999px;border:0;background:#f59e0b;color:#422006;font-size:18px;font-weight:800;cursor:pointer';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Tamam, kapat';
+    ok.style.cssText = 'width:100%;padding:12px;border-radius:10px;border:0;background:#16a34a;color:#fff;font-size:16px;font-weight:800;cursor:pointer';
+    x.addEventListener('click', close); ok.addEventListener('click', close); ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    box.append(x, big, A.w, ok); ov.appendChild(box);
+    let popSeen = false; try { popSeen = sessionStorage.getItem('ob_ev_pop') === '1'; } catch (e) {}
+    if (!popSeen) setTimeout(() => { if (Date.now() < EV.start) document.body.appendChild(ov); }, 1200);
     let B = null;
     const tick = () => {
-        if (Date.now() >= EV.start) { A.w.remove(); if (B) B.w.remove(); clearInterval(iv); return; }
+        if (Date.now() >= EV.start) { ov.remove(); if (B) B.w.remove(); clearInterval(iv); return; }
         A.cd.textContent = left();
         const inRoom = document.getElementById('lobby-modal').classList.contains('hidden');
         let hid = false; try { hid = sessionStorage.getItem('ob_ev_hide') === '1'; } catch (e) {}
