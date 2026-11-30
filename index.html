@@ -6383,5 +6383,54 @@ twq('config','rkuxo');
             })();
         })();
     </script>
+<script>
+// ---- Etkinlik duyurusu: geri sayım + takvime ekle (bitince kendiliğinden kalkar) ----
+(function initEventNotice() {
+    const EV = { title: 'Oturbenimle · Kamp ateşi buluşması', start: Date.parse('2026-11-30T19:00:00Z'), end: Date.parse('2026-11-30T21:00:00Z'), text: 'Bu akşam 22:00’de kamp ateşinin başındayız 🔥' };
+    if (Date.now() >= EV.start) return;
+    const pad = (n) => String(n).padStart(2, '0');
+    const left = () => { const d = Math.max(0, EV.start - Date.now()); return pad(Math.floor(d / 3600000)) + ':' + pad(Math.floor(d / 60000) % 60) + ':' + pad(Math.floor(d / 1000) % 60); };
+    const ics = () => {
+        const f = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+        const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//oturbenimle//TR', 'BEGIN:VEVENT', 'UID:kamp-' + EV.start + '@oturbenimle', 'DTSTAMP:' + f(Date.now()), 'DTSTART:' + f(EV.start), 'DTEND:' + f(EV.end), 'SUMMARY:' + EV.title, 'DESCRIPTION:Ateşin başında buluşuyoruz https://oturbenimle.vercel.app', 'URL:https://oturbenimle.vercel.app', 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Kamp ateşi 15 dk sonra', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar' })); a.download = 'oturbenimle-kamp.ics'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    };
+    const mk = (compact) => {
+        const w = document.createElement('div');
+        w.style.cssText = compact
+            ? 'position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:25;display:flex;align-items:center;gap:8px;background:rgba(120,53,15,.92);border:1px solid #f59e0b;color:#fde68a;border-radius:999px;padding:6px 10px 6px 12px;font:600 12px sans-serif;max-width:94vw;white-space:nowrap'
+            : 'display:flex;flex-direction:column;gap:8px;background:rgba(120,53,15,.55);border:1px solid #f59e0b;color:#fde68a;border-radius:10px;padding:10px 12px;font-family:inherit';
+        const t = document.createElement('span'); t.textContent = compact ? '🔥 22:00 kamp ateşi' : EV.text;
+        if (!compact) t.style.cssText = 'font-weight:700;font-size:15px';
+        const cd = document.createElement('span'); cd.style.cssText = compact ? 'font-variant-numeric:tabular-nums;color:#fff' : 'font:700 22px monospace;color:#fff;letter-spacing:1px';
+        const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = compact ? '📅' : '📅 Takvime ekle'; btn.title = 'Takvime ekle';
+        btn.style.cssText = compact ? 'border:0;background:transparent;font-size:14px;cursor:pointer;padding:0 2px' : 'align-self:flex-start;padding:7px 12px;border-radius:6px;border:0;background:#f59e0b;color:#422006;font-weight:700;cursor:pointer';
+        btn.addEventListener('click', (e) => { e.stopPropagation(); ics(); });
+        if (compact) {
+            const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Kapat');
+            x.style.cssText = 'border:0;background:transparent;color:#fde68a;cursor:pointer;font-size:12px;padding:0 2px';
+            x.addEventListener('click', () => { w.remove(); try { sessionStorage.setItem('ob_ev_hide', '1'); } catch (e) {} });
+            w.append(t, cd, btn, x);
+        } else {
+            const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap';
+            const l = document.createElement('div'); l.style.cssText = 'display:flex;flex-direction:column'; const s2 = document.createElement('span'); s2.textContent = 'Başlamasına'; s2.style.cssText = 'font-size:12px;opacity:.8';
+            l.append(s2, cd); row.append(l, btn); w.append(t, row);
+        }
+        return { w, cd };
+    };
+    const lobby = document.querySelector('#lobby-modal > div');
+    const A = mk(false); if (lobby) lobby.insertBefore(A.w, lobby.children[1] || null);
+    let B = null;
+    const tick = () => {
+        if (Date.now() >= EV.start) { A.w.remove(); if (B) B.w.remove(); clearInterval(iv); return; }
+        A.cd.textContent = left();
+        const inRoom = document.getElementById('lobby-modal').classList.contains('hidden');
+        let hid = false; try { hid = sessionStorage.getItem('ob_ev_hide') === '1'; } catch (e) {}
+        if (inRoom && !hid) { if (!B) { B = mk(true); document.body.appendChild(B.w); } B.cd.textContent = left(); }
+        else if (B) { B.w.remove(); B = null; }
+    };
+    const iv = setInterval(tick, 1000); tick();
+})();
+</script>
 </body>
 </html>
