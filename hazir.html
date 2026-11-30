@@ -5519,13 +5519,14 @@ twq('config','rkuxo');
             screen.material = new THREE.MeshBasicMaterial({ map: tex });
             environmentGroup.add(g);
             movie.mesh = screen;
-            try { addAdBanner(cx + W / 2, cy + H / 2, cz, frameMat); } catch (e) {}
+            try { addAdBanner(cx, cy - H / 2, cz, frameMat); } catch (e) {}
             movie.corners = [[cx - W / 2, cy + H / 2, cz], [cx + W / 2, cy + H / 2, cz], [cx - W / 2, cy - H / 2, cz], [cx + W / 2, cy - H / 2, cz]].map((a) => new THREE.Vector3(...a));
         }
         // ---- Reklam panosu: perdenin sağında küçük ikinci perde ----
         var adBanner = { mesh: null, group: null, visible: false, link: 'https://x.com/yokyeredelirme' };
-        function addAdBanner(edgeX, topY, cz, frameMat) {
-            const W = 2.2, H = 1.36, cx = edgeX + 0.45 + W / 2, cy = topY - H / 2;
+        function addAdBanner(midX, perdeBottomY, cz, frameMat) {
+            // Telefonda perdenin yanı ekran dışında kalıyor; perdenin hemen altına, ortaya küçük perde
+            const W = 1.62, H = 1.0, cx = midX, cy = perdeBottomY - 0.3 - H / 2;
             const g = new THREE.Group();
             const c = document.createElement('canvas'); c.width = 440; c.height = 272;
             const x = c.getContext('2d');
