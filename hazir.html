@@ -2207,6 +2207,14 @@ twq('config','rkuxo');
             if (!isMe && playerData.ja) { const isNew = !owJoinAt[playerData.id]; owJoinAt[playerData.id] = playerData.ja; if (isNew) owEnforceCapSoon(3000); }
             if (!isMe && playerData.name && cleanNick(playerData.name) !== playerData.name) playerData = Object.assign({}, playerData, { name: 'Misafir' });
             const existing = state.owPlayers[playerData.id];
+            // Aynı isimle yeni biri geldiyse (sayfayı yenileyen/telefonu kapatıp açan) eski hayaleti sil
+            if (!existing && !isMe && playerData.name && playerData.name !== 'Misafir') {
+                const nm = String(playerData.name).toLocaleLowerCase('tr');
+                Object.keys(state.owPlayers).forEach((pid) => {
+                    const op = state.owPlayers[pid];
+                    if (pid !== CLIENT_ID && pid !== playerData.id && op && String(op.name || '').toLocaleLowerCase('tr') === nm && Date.now() - (op.lastSeen || 0) > 30000) removeOpenWorldPlayer(pid);
+                });
+            }
             if (existing) {
                 existing.lastSeen = Date.now();
                 // Kampta yerleri her ekran kendi çemberinden hesaplar; gelen konumu yok say
