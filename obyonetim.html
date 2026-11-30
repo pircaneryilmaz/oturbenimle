@@ -680,5 +680,17 @@
 })();
 </script>
 <!-- v2 -->
+<script>
+(function(){ const bw=document.getElementById('bw-input'); if(!bw) return; const card=bw.closest('.card')||bw.parentElement.parentElement;
+ const c=document.createElement('div'); c.className=card.className; c.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap';
+ c.innerHTML='<div><div style="font-weight:600;color:#fbbf24">📣 Reklam panosu</div><div id="ad-state" style="font-size:13px;color:#94a3b8">Yükleniyor...</div></div><button type="button" id="ad-toggle" class="btn btn-ghost">...</button>';
+ card.parentNode.insertBefore(c, card);
+ const st=document.getElementById('ad-state'), bt=document.getElementById('ad-toggle'); let vis=null;
+ const show=()=>{ st.textContent = vis ? 'Kamp ateşinde görünüyor · dokununca X hesabına gider' : 'Gizli · kimse görmüyor'; bt.textContent = vis ? '🙈 Gizle' : '👁️ Göster'; bt.disabled=false; };
+ const load=async()=>{ try{ const {data}=await sb.rpc('get_ad_banner'); vis=!!(data&&data.visible); show(); }catch(e){ st.textContent='Yüklenemedi'; } };
+ bt.addEventListener('click', async()=>{ bt.disabled=true; bt.textContent='...'; const {data,error}=await sb.rpc('admin_set_ad_banner',{p_visible:!vis}); if(error){ st.textContent='Hata: '+error.message; bt.disabled=false; return; } vis=!!(data&&data.visible); show(); });
+ setTimeout(load, 1500);
+})();
+</script>
 </body>
 </html>
