@@ -6522,10 +6522,13 @@ twq('config','rkuxo');
 
         // ---- istek gönder / al ----
         const roomCh = () => (typeof openWorldChannel !== 'undefined' && openWorldChannel) || (typeof roomChannel !== 'undefined' && roomChannel) || null;
-        async function sendRequest(targetId) {
-            const p = state.owPlayers && state.owPlayers[targetId];
+        const isMulti = () => (state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club' || Boolean(state.beachMulti);
+        const partner = () => { if (!inRoom() || isMulti()) return null; const s = state.seats || []; for (let i = 0; i < s.length; i++) { const o = s[i]; if (o && !o.isMe && o.id && o.id !== CLIENT_ID) return o; } return null; };
+        async function sendRequest(targetId, nameOpt) {
+            const op = state.owPlayers && state.owPlayers[targetId];
+            const p = op || (nameOpt ? { name: nameOpt, isMe: false } : null);
             const ch = roomCh();
-            if (!p || p.isMe || !ch) return;
+            if (!p || p.isMe || !ch || !targetId || targetId === CLIENT_ID) return;
             if (fr.sent[targetId] && Date.now() - fr.sent[targetId] < 60000) { say('⏳ Bu kişiye az önce istek gönderdin.'); return; }
             if (fr.friends.length >= MAXF) { say('👥 Arkadaş listen dolu (en fazla ' + MAXF + ').'); return; }
             let tok = null;
@@ -6641,20 +6644,38 @@ twq('config','rkuxo');
         const miniRight = el('div', 'display:flex;align-items:center;gap:6px;flex:none'); miniRight.append(miniAdd, miniX);
         mini.append(miniName, miniRight); document.body.appendChild(mini);
         miniX.addEventListener('click', () => { mini.style.display = 'none'; });
-        miniAdd.addEventListener('click', () => { if (fr.sel) sendRequest(fr.sel); mini.style.display = 'none'; });
+        miniAdd.addEventListener('click', () => { if (fr.sel) sendRequest(fr.sel, fr.selName); mini.style.display = 'none'; });
         try {
             const origClick = handlePlayerInteractionClick;
             handlePlayerInteractionClick = function (playerId) {
                 origClick(playerId);
                 const t = state.owPlayers && state.owPlayers[playerId];
                 if (!t || t.isMe) return;
-                fr.sel = playerId;
+                fr.sel = playerId; fr.selName = stripMarks(t.name);
                 if (cfBar && !cfBar.classList.contains('hidden')) { mini.style.display = 'none'; return; }
                 miniName.textContent = stripMarks(t.name) + ' seçildi';
                 mini.style.display = 'flex';
             };
         } catch (e) {}
-        setInterval(() => { if (mini.style.display !== 'none' && (!inRoom() || !fr.sel || !state.owPlayers || !state.owPlayers[fr.sel])) mini.style.display = 'none'; }, 2000);
+        // İki kişilik yerler (kafe, sahil bankı, baş başa kamp): karşıdakinin ismine dokun
+        document.addEventListener('click', (e) => {
+            const b = e.target && e.target.closest ? e.target.closest('.name-badge') : null;
+            if (!b || b.classList.contains('me')) return;
+            const p = partner();
+            if (!p) return;
+            fr.sel = p.id; fr.selName = stripMarks(p.name);
+            miniName.textContent = fr.selName + ' seçildi';
+            mini.style.display = 'flex';
+        });
+        let hintedPartner = false;
+        setInterval(() => {
+            const p = partner();
+            if (p && !hintedPartner) { hintedPartner = true; say('👥 Karşındakinin ismine dokunup arkadaş olarak ekleyebilirsin.'); }
+            if (mini.style.display !== 'none') {
+                const ok = inRoom() && fr.sel && ((state.owPlayers && state.owPlayers[fr.sel]) || (p && p.id === fr.sel));
+                if (!ok) mini.style.display = 'none';
+            }
+        }, 2000);
 
         // ---- gelen istek kartı ----
         const cards = el('div', 'position:fixed;top:56px;left:8px;right:8px;z-index:55;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none');
@@ -6785,7 +6806,7 @@ twq('config','rkuxo');
             }
             const onl = fr.friends.filter((f) => f.on), off = fr.friends.filter((f) => !f.on);
             if (!fr.friends.length && !pend) {
-                panel.appendChild(el('div', 'text-align:center;color:#94a3b8;font-size:13px;line-height:1.5;padding:22px 8px', 'Henüz arkadaşın yok. Kamp ateşinde ya da kulüpte birinin ismine dokun, "Arkadaş ekle" de. O kabul edince burada görünür.'));
+                panel.appendChild(el('div', 'text-align:center;color:#94a3b8;font-size:13px;line-height:1.5;padding:22px 8px', 'Henüz arkadaşın yok. Hangi mekânda olursan ol birinin ismine dokun, "Arkadaş ekle" de. O kabul edince burada görünür.'));
             }
             if (onl.length) { const s = el('div', '', 'ÇEVRİMİÇİ · ' + onl.length); s.className = 'fr-sec'; panel.appendChild(s); onl.forEach((f) => panel.appendChild(friendRow(f))); }
             if (off.length) { const s = el('div', '', 'ÇEVRİMDIŞI · ' + off.length); s.className = 'fr-sec'; panel.appendChild(s); off.forEach((f) => panel.appendChild(friendRow(f))); }
