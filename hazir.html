@@ -6848,7 +6848,6 @@ twq('config','rkuxo');
         // lobi açılıp kapanınca şeridi tazele
         try { new MutationObserver(() => render()).observe($('lobby-modal'), { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
         render();
-        window.__frDebug = { onReq, sync, state: fr };
     })();
 </script>
 </body>
