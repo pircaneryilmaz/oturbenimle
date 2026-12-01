@@ -3,20 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>oturbenimle</title>
+    <title>oturika — gel otur.</title>
     <meta name="description" content="Kayıt yok, şifre yok. Takma adını seç; kafede, sahilde, kamp ateşinde ya da gece kulübünde gerçek biriyle 3D masaya otur ve sohbet et.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://oturbenimle.vercel.app/">
-    <meta property="og:title" content="oturbenimle — Gel, otur benimle">
+    <meta property="og:url" content="https://www.oturika.com/">
+    <meta property="og:site_name" content="oturika">
+    <meta property="og:image" content="https://www.oturika.com/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <link rel="canonical" href="https://www.oturika.com/">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta property="og:title" content="oturika — gel otur.">
     <meta property="og:description" content="Kayıt yok, şifre yok. Takma adını seç, gerçek biriyle 3D masaya otur ve sohbet et.">
     <meta property="og:locale" content="tr_TR">
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:site" content="@yokyeredelirme">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@oturika">
+    <meta name="twitter:image" content="https://www.oturika.com/og.png">
     <meta name="theme-color" content="#0d1118">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist+Pixel:wght@400..700&family=Pixelify+Sans:wght@400..700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Pixel:wght@400..700&family=Pixelify+Sans:wght@400..700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
@@ -63,8 +72,10 @@
         }
 
         .brand-logo {
-            font-family: "Geist Pixel", 'Pixelify Sans', monospace !important;
-            letter-spacing: 0.06em;
+            font-family: 'Fredoka', system-ui, sans-serif !important;
+            font-weight: 600 !important;
+            letter-spacing: 0 !important;
+            text-transform: none;
         }
 
         #canvas-container {
@@ -386,7 +397,7 @@ twq('config','rkuxo');
             </div>
             <div class="min-w-0">
                 <div class="flex items-center gap-1 sm:gap-2">
-                    <span class="brand-logo text-xs sm:text-sm font-bold text-amber-300 truncate">OTURBENİMLE</span>
+                    <span class="brand-logo text-sm sm:text-base truncate" style="color:#f5efe4">oturika</span>
                     <span class="hidden md:inline-block shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">Canlı</span>
                 </div>
                 <p id="hud-theme-name" class="text-[11px] sm:text-xs text-slate-400 truncate">Kafe • 2 Kişilik Masa</p>
@@ -544,8 +555,9 @@ twq('config','rkuxo');
 
             <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
-                    <div class="inline-block bg-amber-950/90 text-amber-200 px-2.5 py-1 rounded border border-amber-700/70 mb-1.5">
-                        <h2 class="brand-logo text-base sm:text-lg font-bold tracking-wider">OTURBENİMLE</h2>
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <svg viewBox="0 0 92 80" style="height:34px;width:auto" aria-hidden="true"><rect x="2" y="4" width="54" height="40" rx="20" fill="#f5efe4"/><path d="M14 40l-6 14 18-10z" fill="#f5efe4"/><rect x="36" y="28" width="54" height="40" rx="20" fill="#f26b3a"/><path d="M78 64l6 14-18-10z" fill="#f26b3a"/><path d="M63 35c3 5 8 7 8 14a8 8 0 0 1-16 0c0-4 2-6 4-8 1 2 2 4 4 4 0-4-1-6 0-10z" fill="#14161f"/></svg>
+                        <h2 class="brand-logo text-2xl sm:text-3xl" style="color:#f5efe4;line-height:1">oturika</h2>
                     </div>
                     <p class="text-xs sm:text-sm text-slate-300">Adını, karakterini ve ortamını seç; sohbete başla.</p>
                 </div>
@@ -695,7 +707,7 @@ twq('config','rkuxo');
                 <button type="button" id="btn-close-kvkk" class="text-slate-400 hover:text-white px-2">✕</button>
             </div>
             <div class="text-xs text-slate-300 space-y-2 max-h-64 overflow-y-auto custom-scroll leading-relaxed pr-1">
-                <p><strong>1. Veri Sorumlusu ve Amaç:</strong> <em>oturbenimle</em> platformu, kullanıcıların kayıt veya şifre gerektirmeden anlık 3D sanal ortamlarda sohbet etmesini sağlar.</p>
+                <p><strong>1. Veri Sorumlusu ve Amaç:</strong> <em>oturika</em> platformu, kullanıcıların kayıt veya şifre gerektirmeden anlık 3D sanal ortamlarda sohbet etmesini sağlar.</p>
                 <p><strong>2. İşlenen Veriler:</strong> Oturum süresince yalnızca belirlediğiniz takma ad (nickname), seçtiğiniz karakter cinsiyeti ve anlık sohbet mesajlarınız tarayıcı belleğinde geçici olarak işlenir. Eşleşme sırasında takma adınız ve karakter seçiminiz, eşleşme bitene kadar geçici olarak sunucuda tutulur. Site kullanımına dair isimsiz toplam sayılar (ziyaret, mesaj adedi gibi) istatistik amacıyla tutulur. Gerçek kimlik bilgisi, e-posta veya konum verisi toplanmaz.</p>
                 <p><strong>3. Gizlilik ve Saklama Süresi:</strong> Sohbet geçmişi ve oturum bilgileri kalıcı veritabanlarında tutulmaz; sayfayı kapattığınızda veya yeni eşleşme başlattığınızda oturum verileri temizlenir. <strong>İstisna:</strong> Bir kullanıcı "Bildir" butonunu kullanırsa, iki tarafın takma adı, şikâyet sebebi ve o masadaki son sohbet mesajları moderasyon incelemesi için saklanır ve yalnızca site yöneticisi tarafından görülebilir.</p>
                 <p><strong>5. Reklam Ölçümü:</strong> Reklamlarımızın etkisini ölçmek için X (Twitter) piksel kodu kullanılır. Bu kod sayfa ziyaretini ve hangi reklamdan geldiğinizi X'e iletir; takma adınız ve mesajlarınız paylaşılmaz. Reklam engelleyici ile bu kodu kapatabilirsiniz.</p>
