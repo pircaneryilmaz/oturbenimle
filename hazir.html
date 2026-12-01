@@ -6662,7 +6662,7 @@ twq('config','rkuxo');
             const b = e.target && e.target.closest ? e.target.closest('.name-badge') : null;
             if (!b || b.classList.contains('me')) return;
             const p = partner();
-            if (!p) return;
+            if (!p || stripMarks(b.textContent) !== stripMarks(p.name)) return;
             fr.sel = p.id; fr.selName = stripMarks(p.name);
             miniName.textContent = fr.selName + ' seçildi';
             mini.style.display = 'flex';
@@ -6784,7 +6784,7 @@ twq('config','rkuxo');
                 const t2 = el('div', 'font-size:11.5px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', fs.slice(0, 3).map((f) => f.name + ' · ' + where(f).replace(/^\S+\s/, '')).join(', '));
                 tx.append(t1, t2); strip.append(d, tx);
                 const target = fs.find((f) => joinable(f) && countIn(f.theme, f.room) < ROOM_CAPACITY);
-                if (target) { const b = el('button', 'flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis', target.name + "'in yanına"); b.type = 'button'; b.className = 'fr-btn fr-green'; b.addEventListener('click', () => goTo(target)); strip.appendChild(b); }
+                if (target) { const b = el('button', 'flex:none', 'Yanına git'); b.type = 'button'; b.className = 'fr-btn fr-green'; b.addEventListener('click', () => goTo(target)); strip.appendChild(b); }
                 strip.style.display = 'flex';
             } else strip.style.display = 'none';
             if (!fr.panelOpen) return;
