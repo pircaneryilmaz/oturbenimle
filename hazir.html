@@ -7109,6 +7109,7 @@ twq('config','rkuxo');
     .name-badge.me { border-color: #f26b3a !important; color: #f26b3a !important; }
     #chat-feed { max-height: 4.9rem !important; transition: max-height .15s ease; }
     #chat-feed.ui-open { max-height: 11.5rem !important; }
+    #ui-new-msg { display: none; align-self: center; position: relative; z-index: 2; margin: -26px 0 0 0; font-size: 11px; line-height: 1; padding: 5px 11px; border-radius: 999px; background: #f26b3a; border: 0; color: #14161f; font-weight: 700; cursor: pointer; }
     #ui-chat-toggle { align-self: flex-end; position: relative; z-index: 2; margin: 0 8px -20px 0; font-size: 10px; line-height: 1; padding: 4px 9px; border-radius: 999px; background: #1d2030; border: 1px solid #2f3550; color: #cbd5e1; font-weight: 600; cursor: pointer; }
 </style>
 <script>
@@ -7132,6 +7133,25 @@ twq('config','rkuxo');
             tg.addEventListener('click', () => { open = !open; try { localStorage.setItem('ob_chat_open', open ? '1' : '0'); } catch (e) {} paint(); });
             feed.parentElement.insertBefore(tg, feed);
             paint();
+        } catch (e) {}
+
+        // ---- eski mesajlari okurken yeni mesaj gelince asagi atlamasin ----
+        try {
+            const feed = $('chat-feed');
+            const nb = document.createElement('button');
+            nb.type = 'button'; nb.id = 'ui-new-msg'; nb.textContent = '↓ yeni mesaj';
+            feed.parentElement.insertBefore(nb, feed.nextSibling);
+            const atBottom = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
+            nb.addEventListener('click', () => { feed.scrollTop = feed.scrollHeight; nb.style.display = 'none'; });
+            feed.addEventListener('scroll', () => { if (atBottom()) nb.style.display = 'none'; }, { passive: true });
+            const origAppend = appendChatMessage;
+            appendChatMessage = function (senderName, text, isMe, isSystem, senderId) {
+                const stay = !isMe && feed.childElementCount > 0 && !atBottom();
+                const prev = feed.scrollTop;
+                const r = origAppend(senderName, text, isMe, isSystem, senderId);
+                if (stay) { feed.scrollTop = prev; nb.style.display = 'block'; } else nb.style.display = 'none';
+                return r;
+            };
         } catch (e) {}
 
         // ---- ust uste binen konusma balonlarini ayir ----
