@@ -7089,5 +7089,92 @@ twq('config','rkuxo');
         }, 1500);
     })();
 </script>
+<style id="brand-ui">
+    /* ===== Oyun ici gorunum (v1): marka renkleri, kucuk sohbet kutusu ===== */
+    #bottom-chat-bar .glass-panel, .ui-hud .glass-panel, .ui-pill { background: rgba(20, 22, 31, .92) !important; border: 1px solid #2a2f45 !important; border-radius: 14px !important; }
+    #bottom-chat-bar .pixel-btn, .ui-hud .pixel-btn { border-radius: 999px !important; border: 1px solid #2f3550 !important; }
+    .ui-hud .glass-panel.pixel-btn, .ui-pill { border-radius: 999px !important; }
+    #bottom-chat-bar .pixel-btn { background: #1d2030 !important; color: #f5efe4 !important; font-weight: 600 !important; }
+    #bottom-chat-bar .pixel-btn:hover { background: #262a3f !important; }
+    #bottom-chat-bar #chat-form button, #bottom-chat-bar #btn-cf-friend { background: #f26b3a !important; color: #14161f !important; border-color: #f26b3a !important; font-weight: 700 !important; }
+    #bottom-chat-bar #chat-form button:hover, #bottom-chat-bar #btn-cf-friend:hover { background: #ff7d4d !important; }
+    #chat-input { background: #1d2030 !important; border: 1px solid #2f3550 !important; border-radius: 999px !important; color: #f5efe4 !important; }
+    #chat-input:focus { border-color: #f26b3a !important; outline: none !important; }
+    #cf-player-bar { border-color: #f26b3a !important; }
+    #cf-selected-name { color: #f5efe4 !important; }
+    .ui-hud #btn-next-match { background: #2f6b4f !important; border-color: #2f6b4f !important; }
+    .speech-bubble { background: #f5efe4 !important; color: #14161f !important; border: 0 !important; border-radius: 14px !important; font-weight: 600 !important; }
+    .speech-bubble::after { border-top-color: #f5efe4 !important; }
+    .name-badge { background: rgba(20, 22, 31, .88) !important; color: #f5efe4 !important; border: 1px solid #2f3550 !important; border-radius: 999px !important; }
+    .name-badge.me { border-color: #f26b3a !important; color: #f26b3a !important; }
+    #chat-feed { max-height: 4.9rem !important; transition: max-height .15s ease; }
+    #chat-feed.ui-open { max-height: 11.5rem !important; }
+    #ui-new-msg { display: none; align-self: center; position: relative; z-index: 2; margin: -26px 0 0 0; font-size: 11px; line-height: 1; padding: 5px 11px; border-radius: 999px; background: #f26b3a; border: 0; color: #14161f; font-weight: 700; cursor: pointer; }
+    #ui-chat-toggle { align-self: flex-end; position: relative; z-index: 2; margin: 0 8px -20px 0; font-size: 10px; line-height: 1; padding: 4px 9px; border-radius: 999px; background: #1d2030; border: 1px solid #2f3550; color: #cbd5e1; font-weight: 600; cursor: pointer; }
+</style>
+<script>
+    (function initBrandUi() {
+        const $ = (id) => document.getElementById(id);
+        try { $('btn-open-lobby').parentElement.classList.add('ui-hud'); } catch (e) {}
+        try { $('hud-theme-name').closest('.glass-panel').classList.add('ui-pill'); } catch (e) {}
+
+        // ---- sohbet kutusu: varsayilan kucuk, dokununca buyur ----
+        try {
+            const feed = $('chat-feed');
+            const tg = document.createElement('button');
+            tg.type = 'button'; tg.id = 'ui-chat-toggle';
+            let open = false;
+            try { open = localStorage.getItem('ob_chat_open') === '1'; } catch (e) {}
+            const paint = () => {
+                feed.classList.toggle('ui-open', open);
+                tg.textContent = open ? '▼ küçült' : '▲ sohbeti büyüt';
+                setTimeout(() => { feed.scrollTop = feed.scrollHeight; }, 180);
+            };
+            tg.addEventListener('click', () => { open = !open; try { localStorage.setItem('ob_chat_open', open ? '1' : '0'); } catch (e) {} paint(); });
+            feed.parentElement.insertBefore(tg, feed);
+            paint();
+        } catch (e) {}
+
+        // ---- eski mesajlari okurken yeni mesaj gelince asagi atlamasin ----
+        try {
+            const feed = $('chat-feed');
+            const nb = document.createElement('button');
+            nb.type = 'button'; nb.id = 'ui-new-msg'; nb.textContent = '↓ yeni mesaj';
+            feed.parentElement.insertBefore(nb, feed.nextSibling);
+            const atBottom = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
+            nb.addEventListener('click', () => { feed.scrollTop = feed.scrollHeight; nb.style.display = 'none'; });
+            feed.addEventListener('scroll', () => { if (atBottom()) nb.style.display = 'none'; }, { passive: true });
+            const origAppend = appendChatMessage;
+            appendChatMessage = function (senderName, text, isMe, isSystem, senderId) {
+                const stay = !isMe && feed.childElementCount > 0 && !atBottom();
+                const prev = feed.scrollTop;
+                const r = origAppend(senderName, text, isMe, isSystem, senderId);
+                if (stay) { feed.scrollTop = prev; nb.style.display = 'block'; } else nb.style.display = 'none';
+                return r;
+            };
+        } catch (e) {}
+
+        // ---- ust uste binen konusma balonlarini ayir ----
+        setInterval(() => {
+            const bs = Array.from(document.querySelectorAll('.speech-bubble')).filter((b) => !b.classList.contains('hidden'));
+            bs.forEach((b) => { if (b.style.top) b.style.top = ''; });
+            if (bs.length < 2) return;
+            const items = bs.map((b) => ({ b, r: b.getBoundingClientRect() })).filter((x) => x.r.width > 0).sort((a, c) => a.r.left - c.r.left);
+            const placed = [];
+            items.forEach((it) => {
+                const r = { left: it.r.left, right: it.r.right, top: it.r.top, bottom: it.r.bottom };
+                let lift = 0;
+                for (let k = 0; k < 4; k++) {
+                    const hit = placed.find((p) => !(r.right < p.left + 2 || r.left > p.right - 2 || r.bottom < p.top + 2 || r.top > p.bottom - 2));
+                    if (!hit) break;
+                    const d = r.bottom - hit.top + 4;
+                    lift += d; r.top -= d; r.bottom -= d;
+                }
+                if (lift > 0) it.b.style.top = (-lift) + 'px';
+                placed.push(r);
+            });
+        }, 250);
+    })();
+</script>
 </body>
 </html>
