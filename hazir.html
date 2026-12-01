@@ -6863,7 +6863,7 @@ twq('config','rkuxo');
         const multi = () => inRoom() && ((state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club');
         const ch = () => (typeof openWorldChannel !== 'undefined' && openWorldChannel) || null;
         const voters = (target) => Object.values(state.owPlayers || {}).filter((p) => p && p.id && !p.adm && p.id !== target && !(p.id === CLIENT_ID && state.isAdminMode)).map((p) => p.id);
-        let cur = null, myCool = 0;
+        let cur = null, myCool = 0; try { myCool = Number(localStorage.getItem('ob_vkc')) || 0; } catch (e) {}
         const cool = {};
 
         // ---- gecici oda yasagi (bu cihazda) ----
@@ -6910,7 +6910,7 @@ twq('config','rkuxo');
             if (voters(targetId).length + 1 < MIN_ROOM) return say('🗳️ Oylama için odada en az ' + MIN_ROOM + ' kişi olmalı.');
             if (myCool > now) return say('🗳️ ' + Math.ceil((myCool - now) / 60000) + ' dk sonra yeniden oylama başlatabilirsin.');
             if ((cool[targetId] || 0) > now) return say('🗳️ Bu kişi için az önce oylama yapıldı; biraz sonra tekrar denenebilir.');
-            myCool = now + COOL_MS;
+            myCool = now + COOL_MS; try { localStorage.setItem('ob_vkc', String(myCool)); } catch (e) {}
             const p = { vid: String(CLIENT_ID).slice(-6) + now.toString(36), by: CLIENT_ID, byName: nm(state.playerName), target: targetId, targetName: nm(t.name) };
             try { ch().send({ type: 'broadcast', event: 'vk_start', payload: p }); } catch (e) {}
             onStart(p);
@@ -7005,7 +7005,6 @@ twq('config','rkuxo');
                 disarm(); startVote(state.cfSelectedPlayerId);
             });
         } catch (e) {}
-        window.__vkDebug = { start: startVote, onStart, onVote, get cur() { return cur; }, setBlock, blockedFor };
     })();
 </script>
 </body>

@@ -6850,5 +6850,162 @@ twq('config','rkuxo');
         render();
     })();
 </script>
+<script>
+    // ===== Oylamayla odadan cikarma (v1): kamp atesi ve gece kulubu =====
+    (function initVoteKick() {
+        if (typeof sbClient === 'undefined' || !sbClient) return;
+        const MIN_ROOM = 4, VOTE_MS = 30000, BLOCK_MS = 30 * 60000, COOL_MS = 10 * 60000;
+        const $ = (id) => document.getElementById(id);
+        const marks = [String.fromCharCode(0x2060), String.fromCharCode(0x2061), String.fromCharCode(0x2062)];
+        const nm = (n) => { let s = String(n || ''); marks.forEach((m) => { s = s.split(m).join(''); }); s = s.trim().slice(0, 24) || 'Misafir'; try { s = cleanNick(s); } catch (e) {} return s; };
+        const say = (t) => { try { appendChatMessage('', t, false, true); } catch (e) {} };
+        const inRoom = () => $('lobby-modal').classList.contains('hidden');
+        const multi = () => inRoom() && ((state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club');
+        const ch = () => (typeof openWorldChannel !== 'undefined' && openWorldChannel) || null;
+        const voters = (target) => Object.values(state.owPlayers || {}).filter((p) => p && p.id && !p.adm && p.id !== target && !(p.id === CLIENT_ID && state.isAdminMode)).map((p) => p.id);
+        let cur = null, myCool = 0; try { myCool = Number(localStorage.getItem('ob_vkc')) || 0; } catch (e) {}
+        const cool = {};
+
+        // ---- gecici oda yasagi (bu cihazda) ----
+        const readBlocks = () => { try { return JSON.parse(localStorage.getItem('ob_vk') || '{}') || {}; } catch (e) { return {}; } };
+        const blockedFor = (theme, room) => { const b = readBlocks(); const u = Number(b[theme + ':' + room]) || 0; return u > Date.now() ? u : 0; };
+        const setBlock = (theme, room) => { const b = readBlocks(); const now = Date.now(); Object.keys(b).forEach((k) => { if (!(Number(b[k]) > now)) delete b[k]; }); b[theme + ':' + room] = now + BLOCK_MS; try { localStorage.setItem('ob_vk', JSON.stringify(b)); } catch (e) {} };
+
+        // ---- kucuk bildirim ----
+        const toastEl = document.createElement('div');
+        toastEl.style.cssText = 'display:none;position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;max-width:92%;background:rgba(20,22,31,.97);color:#f5efe4;border:1px solid #f26b3a;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600;text-align:center';
+        document.body.appendChild(toastEl);
+        let toastT = null;
+        const toast = (t, ms) => { toastEl.textContent = t; toastEl.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.style.display = 'none'; }, ms || 6000); };
+
+        // ---- oy karti ----
+        const card = document.createElement('div');
+        card.id = 'vk-card';
+        card.style.cssText = 'display:none;position:fixed;left:8px;right:8px;bottom:150px;z-index:46;margin:0 auto;max-width:420px;background:rgba(20,22,31,.98);border:1px solid #f26b3a;border-radius:8px;padding:10px 12px;color:#f5efe4';
+        const cardText = document.createElement('div'); cardText.style.cssText = 'font-size:13px;font-weight:600;line-height:1.35';
+        const cardSub = document.createElement('div'); cardSub.style.cssText = 'font-size:11px;color:#94a3b8;margin-top:3px';
+        const cardRow = document.createElement('div'); cardRow.style.cssText = 'display:flex;gap:8px;margin-top:8px';
+        const yesBtn = document.createElement('button'); yesBtn.type = 'button'; yesBtn.textContent = 'Odadan at';
+        yesBtn.style.cssText = 'flex:1;background:#f26b3a;color:#14161f;border:0;border-radius:6px;padding:8px 10px;font-weight:700;font-size:13px;cursor:pointer';
+        const noBtn = document.createElement('button'); noBtn.type = 'button'; noBtn.textContent = 'Kalsın';
+        noBtn.style.cssText = 'flex:1;background:#1d2030;color:#f5efe4;border:1px solid #2b3345;border-radius:6px;padding:8px 10px;font-weight:600;font-size:13px;cursor:pointer';
+        cardRow.append(yesBtn, noBtn); card.append(cardText, cardSub, cardRow); document.body.appendChild(card);
+        const hideCard = () => { card.style.display = 'none'; };
+        const paintCard = () => {
+            if (!cur || cur.done) return hideCard();
+            const left = Math.max(0, Math.ceil((cur.end - Date.now()) / 1000));
+            cardSub.textContent = cur.yes.size + ' / ' + cur.need + ' evet · ' + left + ' sn';
+        };
+        yesBtn.addEventListener('click', () => vote(true));
+        noBtn.addEventListener('click', () => vote(false));
+
+        // ---- oylama ----
+        function startVote(targetId) {
+            const t = state.owPlayers && state.owPlayers[targetId];
+            if (!multi() || !ch() || !t || t.isMe) return;
+            if (state.isAdminMode) return say('🗳️ Yönetici oylama başlatmaz; yönetim panelini kullan.');
+            if (t.adm) return say('🗳️ Yönetici için oylama açılamaz.');
+            if (cur && !cur.done) return say('🗳️ Şu an süren bir oylama var.');
+            const now = Date.now();
+            if (voters(targetId).length + 1 < MIN_ROOM) return say('🗳️ Oylama için odada en az ' + MIN_ROOM + ' kişi olmalı.');
+            if (myCool > now) return say('🗳️ ' + Math.ceil((myCool - now) / 60000) + ' dk sonra yeniden oylama başlatabilirsin.');
+            if ((cool[targetId] || 0) > now) return say('🗳️ Bu kişi için az önce oylama yapıldı; biraz sonra tekrar denenebilir.');
+            myCool = now + COOL_MS; try { localStorage.setItem('ob_vkc', String(myCool)); } catch (e) {}
+            const p = { vid: String(CLIENT_ID).slice(-6) + now.toString(36), by: CLIENT_ID, byName: nm(state.playerName), target: targetId, targetName: nm(t.name) };
+            try { ch().send({ type: 'broadcast', event: 'vk_start', payload: p }); } catch (e) {}
+            onStart(p);
+            vote(true);
+        }
+        function onStart(p) {
+            if (!p || !p.vid || !p.target || !p.by || !multi()) return;
+            if (cur && !cur.done) return;
+            const mine = p.target === CLIENT_ID;
+            const t = state.owPlayers && state.owPlayers[p.target];
+            if (!mine && !t) return;
+            if ((t && t.adm) || (mine && state.isAdminMode)) return;
+            const elig = voters(p.target);
+            if (elig.length + 1 < MIN_ROOM) return;
+            cur = { vid: p.vid, target: p.target, targetName: nm(p.targetName), by: p.by, elig: new Set(elig), yes: new Set(), no: new Set(), need: Math.floor(elig.length / 2) + 1, end: Date.now() + VOTE_MS, done: false, voted: false, theme: state.theme, room: Number(state.roomShard) || 1 };
+            cur.timer = setTimeout(() => finish(false), VOTE_MS + 1500);
+            cur.tick = setInterval(paintCard, 1000);
+            say('🗳️ ' + nm(p.byName) + ', ' + cur.targetName + ' için odadan çıkarma oylaması başlattı. ' + cur.need + ' evet gerekiyor (30 sn).');
+            if (mine) { toast('Senin için odadan çıkarma oylaması başlatıldı.', 5000); return; }
+            if (p.by === CLIENT_ID || state.isAdminMode || !cur.elig.has(CLIENT_ID)) return;
+            cardText.textContent = nm(p.byName) + ', ' + cur.targetName + ' adlı kişiyi odadan atmak istiyor.';
+            paintCard(); card.style.display = 'block';
+        }
+        function vote(yes) {
+            if (!cur || cur.done || cur.voted || cur.target === CLIENT_ID || state.isAdminMode) return;
+            cur.voted = true; hideCard();
+            const p = { vid: cur.vid, id: CLIENT_ID, yes: Boolean(yes) };
+            try { ch().send({ type: 'broadcast', event: 'vk_vote', payload: p }); } catch (e) {}
+            onVote(p);
+        }
+        function onVote(p) {
+            if (!cur || cur.done || !p || p.vid !== cur.vid || !cur.elig.has(p.id)) return;
+            if (cur.yes.has(p.id) || cur.no.has(p.id)) return;
+            (p.yes ? cur.yes : cur.no).add(p.id);
+            if (cur.yes.size >= cur.need) return finish(true);
+            if (cur.no.size > cur.elig.size - cur.need) return finish(false);
+            paintCard();
+        }
+        function finish(ok) {
+            if (!cur || cur.done) return;
+            cur.done = true; clearTimeout(cur.timer); clearInterval(cur.tick); hideCard();
+            cool[cur.target] = Date.now() + COOL_MS;
+            if (!ok) return say('🗳️ Oylama tutmadı, ' + cur.targetName + ' odada kalıyor.');
+            say('🚪 ' + cur.targetName + ' oylamayla odadan çıkarıldı.');
+            if (cur.target !== CLIENT_ID) return;
+            setBlock(cur.theme, cur.room);
+            setTimeout(() => {
+                try { $('btn-open-lobby').click(); } catch (e) {}
+                toast('Odadakiler seni oylamayla çıkardı. Bu odaya 30 dk giremezsin; başka odaya girebilirsin.', 9000);
+            }, 600);
+        }
+        // odadan cikinca yarim kalan oylamayi kapat
+        setInterval(() => { if (cur && !cur.done && (!multi() || cur.theme !== state.theme || cur.room !== (Number(state.roomShard) || 1))) { cur.done = true; clearTimeout(cur.timer); clearInterval(cur.tick); hideCard(); } }, 2000);
+
+        // ---- kanal dinleyicileri ----
+        try {
+            const prevChannel = sbClient.channel.bind(sbClient);
+            sbClient.channel = function (...args) {
+                const c = prevChannel(...args);
+                try {
+                    c.on('broadcast', { event: 'vk_start' }, ({ payload }) => { if (payload && payload.by !== CLIENT_ID) onStart(payload); });
+                    c.on('broadcast', { event: 'vk_vote' }, ({ payload }) => { if (payload && payload.id !== CLIENT_ID) onVote(payload); });
+                } catch (e) {}
+                return c;
+            };
+        } catch (e) {}
+
+        // ---- yasakli odaya girisi baska odaya cevir ----
+        const guard = (theme, orig) => function (shard) {
+            const room = Number(shard) || 1;
+            const until = state.isAdminMode ? 0 : blockedFor(theme, room);
+            if (!until) return orig(room);
+            const next = room >= 30 ? room - 1 : room + 1;
+            toast('Oda ' + room + ': ' + Math.ceil((until - Date.now()) / 60000) + ' dk giremezsin (oylamayla çıkarıldın). Oda ' + next + ' açılıyor.', 8000);
+            return (theme === 'campfire' ? enterCampfireGroupRaw : enterClubMultiRaw)(next);
+        };
+        try { enterCampfireGroupRaw = guard('campfire', enterCampfireGroupRaw); } catch (e) {}
+        try { enterClubMultiRaw = guard('club', enterClubMultiRaw); } catch (e) {}
+
+        // ---- secilen oyuncu cubuguna buton ----
+        try {
+            const gift = $('btn-cf-gift');
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.id = 'btn-cf-votekick'; btn.textContent = '🗳️ Oyla at';
+            btn.className = 'pixel-btn bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 text-[11px] font-bold';
+            gift.parentElement.appendChild(btn);
+            let armT = null, armed = false;
+            const disarm = () => { armed = false; btn.textContent = '🗳️ Oyla at'; clearTimeout(armT); };
+            btn.addEventListener('click', () => {
+                if (!state.cfSelectedPlayerId) return;
+                if (!armed) { armed = true; btn.textContent = 'Emin misin? Oylamayı başlat'; armT = setTimeout(disarm, 4000); return; }
+                disarm(); startVote(state.cfSelectedPlayerId);
+            });
+        } catch (e) {}
+    })();
+</script>
 </body>
 </html>
