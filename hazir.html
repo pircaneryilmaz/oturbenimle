@@ -25,7 +25,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist+Pixel:wght@400..700&family=Pixelify+Sans:wght@400..700&family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
@@ -41,10 +41,39 @@
             font-display: swap;
         }
 
+        @font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 400;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+        @font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 500;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+        @font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 600;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+        @font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 700;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+
         * {
             box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
-            font-family: "Geist Pixel", 'Pixelify Sans', monospace !important;
+            font-family: 'Fredoka TR', 'Fredoka', system-ui, sans-serif !important;
             font-variation-settings: "ELSH" 1;
         }
 
@@ -56,7 +85,7 @@
             height: 100dvh;
             overflow: hidden;
             background-color: #111318;
-            font-family: "Geist Pixel", 'Pixelify Sans', monospace !important;
+            font-family: 'Fredoka TR', 'Fredoka', system-ui, sans-serif !important;
             font-variation-settings: "ELSH" 1;
             font-size: 15px;
             color: #f1f5f9;
@@ -67,19 +96,19 @@
         }
 
         .pixel-title {
-            font-family: "Geist Pixel", 'Pixelify Sans', monospace !important;
+            font-family: 'Fredoka TR', 'Fredoka', system-ui, sans-serif !important;
             letter-spacing: 0.03em;
         }
 
         .brand-logo {
-            font-family: 'Fredoka', system-ui, sans-serif !important;
+            font-family: 'Fredoka TR', 'Fredoka', system-ui, sans-serif !important;
             font-weight: 600 !important;
             letter-spacing: 0 !important;
             text-transform: none;
         }
 
         #lobby-modal, #lobby-modal * {
-            font-family: 'Fredoka', system-ui, sans-serif !important;
+            font-family: 'Fredoka TR', 'Fredoka', system-ui, sans-serif !important;
             letter-spacing: 0 !important;
             word-spacing: 0.08em;
         }
@@ -128,7 +157,7 @@
             background: #141821;
             border: 1px solid #333c4f;
             border-radius: 4px;
-            font-family: "Geist Pixel", 'Pixelify Sans', monospace !important;
+            font-family: 'Fredoka TR', 'Fredoka', system-ui, sans-serif !important;
         }
 
         .pixel-input:focus {
