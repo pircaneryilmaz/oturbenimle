@@ -1107,6 +1107,7 @@ twq('config','rkuxo');
             }
         };
 
+        const ADMIN_PROFILE = { style: 'Admin', outfit: 'suit', hair: '#0f172a', hairStyle: 'spiky', top: '#0b0d12', trim: '#000000', pants: '#07080c', skin: '#d4a373', shoes: '#000000', acc: 'watch' };
         const CHARACTER_PROFILES = {
             female: [
                 { style: 'Spor', outfit: 'hoodie', hair: '#3b2314', hairStyle: 'ponytail', top: '#f43f5e', trim: '#fda4af', pants: '#334155', skin: '#f5cba7', shoes: '#f8fafc', acc: 'cap' },
@@ -1271,7 +1272,7 @@ twq('config','rkuxo');
 
         function createCharacterTexture(gender, profileIndex, isBlinking = false, isEating = false, isWaving = false) {
             const list = CHARACTER_PROFILES[gender] || CHARACTER_PROFILES.female;
-            const profile = list[Math.abs(profileIndex || 0) % list.length];
+            const profile = profileIndex === 99 ? ADMIN_PROFILE : list[Math.abs(profileIndex || 0) % list.length];
             return createPixelTexture(32, 48, (ctx) => {
                 ctx.clearRect(0, 0, 32, 48);
                 const px = (x, y, w, h, color) => {
@@ -4291,9 +4292,10 @@ twq('config','rkuxo');
             const specialH = await specialNameHash(typedName);
             state.isAdminMode = false;
             if (specialH === ADMIN_NAME_HASH) {
-                rawName = 'can'; crowned = 'king'; state.isAdminMode = true;
+                rawName = 'can'; crowned = 'king'; state.isAdminMode = true; state.gender = 'male'; state.profileIndex = 99;
                 try { localStorage.setItem('ob_decor', JSON.stringify({ name: 'can', label: 'Admin', icon: null })); } catch (e) {}
             } else {
+                if (state.profileIndex === 99) state.profileIndex = Math.floor(Math.random() * 5);
                 try { const d = JSON.parse(localStorage.getItem('ob_decor') || 'null'); if (d && d.label === 'Admin') localStorage.removeItem('ob_decor'); } catch (e) {}
             }
             // Bu cihazda daha önce kullanılan ad sabit kalır
