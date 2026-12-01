@@ -7007,5 +7007,87 @@ twq('config','rkuxo');
         } catch (e) {}
     })();
 </script>
+<script>
+    // ===== Davet linki (v1): bulundugun odaya cagir, linkle gelen o odaya girsin =====
+    (function initInvite() {
+        const $ = (id) => document.getElementById(id);
+        const KEY = { campfire: 'kamp', club: 'kulup' };
+        const NAME = { campfire: 'Kamp ateşi', club: 'Gece kulübü' };
+        const say = (t) => { try { appendChatMessage('', t, false, true); } catch (e) {} };
+        const inRoom = () => $('lobby-modal').classList.contains('hidden');
+        const multi = () => inRoom() && ((state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club');
+        const linkFor = (theme, room) => 'https://www.oturika.com/?oda=' + KEY[theme] + '-' + room;
+
+        // ---- oyun ici: davet butonu ----
+        const ref = $('btn-friends-hud') || $('btn-open-lobby');
+        const btn = ref ? ref.cloneNode(false) : document.createElement('button');
+        btn.id = 'btn-invite-hud'; btn.type = 'button'; btn.title = 'Arkadaşını çağır';
+        btn.textContent = '🔗'; btn.style.display = 'none';
+        try { ref.parentElement.insertBefore(btn, ref); } catch (e) {}
+        setInterval(() => { btn.style.display = multi() ? '' : 'none'; }, 1500);
+        const copy = async (text) => {
+            try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+            try {
+                const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0';
+                document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+            } catch (e) { return false; }
+        };
+        btn.addEventListener('click', async () => {
+            if (!multi()) return;
+            const room = Number(state.roomShard) || 1;
+            const url = linkFor(state.theme, room);
+            const touch = (navigator.maxTouchPoints || 0) > 0 && typeof navigator.share === 'function';
+            if (touch) {
+                try { await navigator.share({ title: 'oturika', text: NAME[state.theme] + ', oda ' + room + '. Gel otur:', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+            }
+            if (await copy(url)) say('🔗 Davet linki kopyalandı. Arkadaşına gönder, tıklayınca bu odaya gelir: ' + url);
+            else say('🔗 Davet linkin: ' + url);
+        });
+
+        // ---- linkle gelen: odayi onceden sec ----
+        let inv = null;
+        try {
+            const m = /^(kamp|kulup)-([0-9]{1,2})$/.exec(new URLSearchParams(location.search).get('oda') || '');
+            if (m) {
+                const room = Number(m[2]);
+                if (room >= 1 && room <= 30) inv = { theme: m[1] === 'kamp' ? 'campfire' : 'club', room };
+            }
+            if (new URLSearchParams(location.search).has('oda')) history.replaceState(null, '', location.pathname);
+        } catch (e) {}
+        if (!inv) return;
+        const strip = document.createElement('div');
+        strip.id = 'inv-strip';
+        strip.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1d1408;border:1px solid #f26b3a;border-radius:4px;padding:8px 10px;font-size:12px;color:#f5efe4';
+        const stripText = document.createElement('span'); stripText.style.fontWeight = '600';
+        const stripX = document.createElement('button'); stripX.type = 'button'; stripX.textContent = '✕';
+        stripX.style.cssText = 'background:none;border:0;color:#94a3b8;font-size:14px;cursor:pointer;padding:0 4px';
+        strip.append(stripText, stripX);
+        try { const head = $('online-count-badge').closest('.border-b'); head.parentElement.insertBefore(strip, head.nextSibling); } catch (e) {}
+        const count = () => { let n = 0; try { Object.values(activeUsersMap).forEach((u) => { if (u && u.theme === inv.theme && Number(u.room) === inv.room) n++; }); } catch (e) {} return n; };
+        const paint = () => {
+            if (!inv) return;
+            const full = count() >= ROOM_CAPACITY;
+            stripText.textContent = '🔗 ' + NAME[inv.theme] + ' · oda ' + inv.room + ' için davet edildin. ' + (full ? 'Oda şu an dolu; girince en yakın boş odaya alınırsın.' : 'Adını yaz, katıl; o odaya girersin.');
+        };
+        const apply = () => {
+            if (!inv || inRoom()) return;
+            state.theme = inv.theme; state.preferredShard = inv.room;
+            try { renderThemeCards(); } catch (e) {}
+            try { $('btn-auto-match').textContent = inv.theme === 'campfire' ? "🔥 Kamp Ateşi – Oda " + inv.room + "'e Katıl" : "🪩 Gece Kulübü – Oda " + inv.room + "'e Gir"; } catch (e) {}
+            paint();
+        };
+        const drop = () => { inv = null; strip.remove(); };
+        stripX.addEventListener('click', () => { const t = inv; drop(); if (t && state.theme === t.theme && state.preferredShard === t.room) { state.preferredShard = 0; try { renderThemeCards(); } catch (e) {} } });
+        setTimeout(apply, 300); setTimeout(apply, 2000);
+        const t0 = Date.now();
+        const iv = setInterval(() => {
+            if (!inv) return clearInterval(iv);
+            if (Date.now() - t0 < 2600) return;
+            if (inRoom()) { drop(); return clearInterval(iv); }
+            if (state.theme !== inv.theme || state.preferredShard !== inv.room) { drop(); return clearInterval(iv); }
+            paint();
+        }, 1500);
+    })();
+</script>
 </body>
 </html>
