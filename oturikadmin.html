@@ -718,6 +718,10 @@
     .chip.on, .chip.active { background: #f26b3a !important; color: #14161f !important; border-color: #f26b3a !important; }
     .oa-brand { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 600; color: #f5efe4 !important; letter-spacing: .2px; line-height: 1; }
     .oa-tag { font-size: 12px; font-weight: 700; background: #f26b3a; color: #14161f; border-radius: 999px; padding: 4px 10px; margin-left: 2px; }
+    .tab[data-tab=decor] { display: none !important; }
+    #mod-action-status:empty { display: none; }
+    .oa-click { cursor: pointer; }
+    .oa-click:hover { border-color: #f26b3a !important; }
     .oa-h { font-size: 14px; font-weight: 600; color: #f5efe4; margin: 4px 0 2px; }
     .oa-tools { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
     .oa-tools.hidden { display: none; }
@@ -728,6 +732,8 @@
     (function initOturikaAdmin() {
         const $ = (id) => document.getElementById(id);
         try { document.title = 'oturika admin'; } catch (e) {}
+        try { const m = $('stat-mutes').parentElement; const g = m.parentElement; m.style.display = 'none'; g.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))'; } catch (e) {}
+        try { [['stat-online', 'live'], ['stat-bans', 'sanctions'], ['stat-reports', 'reports']].forEach((x) => { const c = $(x[0]).parentElement; c.classList.add('oa-click'); c.addEventListener('click', () => { const t = document.querySelector('.tab[data-tab=' + x[1] + ']'); if (t) t.click(); }); }); } catch (e) {}
         try {
             const h1 = document.querySelector('h1');
             const sub = h1.nextElementSibling;
@@ -747,7 +753,7 @@
             pn.className = 'tab-panel oa-tools hidden'; pn.dataset.panel = 'tools';
             anyPanel.parentElement.appendChild(pn);
             const mk = (t) => { const h = document.createElement('h3'); h.className = 'oa-h'; h.textContent = t; return h; };
-            pn.append(mk('📢 Herkese duyuru'), bc, mk('🚫 Yasaklı kelimeler'), bw);
+            pn.append(mk('📢 Herkese duyuru'), bc, bw);
             tb.addEventListener('click', () => {
                 document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tb));
                 document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p !== pn));
