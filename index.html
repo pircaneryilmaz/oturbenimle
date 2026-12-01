@@ -172,9 +172,6 @@
             padding: 1px 7px; border-radius: 999px; white-space: nowrap;
             box-shadow: 0 1px 4px rgba(0,0,0,.35);
         }
-        .queen-crown { display: inline-block; filter: hue-rotate(290deg) saturate(1.6) drop-shadow(0 0 6px rgba(244,114,182,.9)); }
-        .sparkle-spin { display: inline-block; animation: sparkleSpin 2.4s linear infinite; filter: drop-shadow(0 0 6px rgba(253,224,71,.9)); }
-        @keyframes sparkleSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .deco-icon { display: inline-block; margin-left: 2px; }
         .crown-float {
             font-size: 22px;
@@ -4293,26 +4290,17 @@ twq('config','rkuxo');
             let crowned = null;
             const specialH = await specialNameHash(typedName);
             state.isAdminMode = false;
-            if (specialH === MEL_HASH) { rawName = 'Mel'; crowned = 'sparkle'; }
             if (specialH === ADMIN_NAME_HASH) {
                 rawName = 'can'; crowned = 'king'; state.isAdminMode = true;
                 try { localStorage.setItem('ob_decor', JSON.stringify({ name: 'can', label: 'Admin', icon: null })); } catch (e) {}
             } else {
                 try { const d = JSON.parse(localStorage.getItem('ob_decor') || 'null'); if (d && d.label === 'Admin') localStorage.removeItem('ob_decor'); } catch (e) {}
             }
-            const crownMatch = rawName.match(/-\s*([^\s-]+)$/);
-            if (crownMatch && !crowned) {
-                const kind = await crownCodeOk(crownMatch[1]);
-                if (kind) {
-                    rawName = rawName.slice(0, rawName.length - crownMatch[0].length).trim();
-                    crowned = kind;
-                }
-            }
             // Bu cihazda daha önce kullanılan ad sabit kalır
             let savedNick = null;
             try { savedNick = localStorage.getItem('ob_nick_base'); } catch (e) {}
             // İlk girilen isim bu cihaza kilitlenir (isim değiştirip "Ad2" diye geri gelmek olmaz)
-            const nickSpecial = Boolean(crowned) || specialH === ADMIN_NAME_HASH || specialH === MEL_HASH;
+            const nickSpecial = Boolean(crowned) || specialH === ADMIN_NAME_HASH;
             let nickLocked = false;
             if (savedNick && !nickSpecial) {
                 let savedBad = false;
@@ -4366,7 +4354,7 @@ twq('config','rkuxo');
             }
             document.getElementById('kvkk-warning').classList.add('hidden');
 
-            state.playerName = rawName + (crowned === 'king' ? CROWN_MARK : crowned === 'queen' ? QUEEN_MARK : crowned === 'sparkle' ? SPARKLE_MARK : '');
+            state.playerName = rawName + (crowned === 'king' ? CROWN_MARK : '');
             try { localStorage.setItem('ob_nick_base', rawName); localStorage.setItem('ob_nick_typed', typedName); } catch (e) {}
             setTimeout(announceMyDecor, 1500);
             if (nickLocked) setTimeout(() => appendChatMessage('', `ℹ️ Bugünkü 2 ad değiştirme hakkını kullandın, adın "${rawName}" olarak kaldı. Yarın tekrar değiştirebilirsin.`, false, true), 2500);
@@ -6285,25 +6273,12 @@ twq('config','rkuxo');
         });
         // ===== Taçlar ve etiketler: isim üstünde dönen süsler =====
         const CROWN_MARK = '⁠';
-        const QUEEN_MARK = '⁡';
-        const SPARKLE_MARK = '⁢';
         const ADMIN_NAME_HASH = '05601d14176e4b1566c2fa84d9f1ed0dc8ca892483e69f177cce7da64f58e97d';
-        const MEL_HASH = 'b9c0138abfed5228c16b33624392d9b62ae5e3d40ca75871f6cce78297fbc7f4';
         async function specialNameHash(v) {
             try {
                 const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(v || '').trim().toLocaleLowerCase('tr')));
                 return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
             } catch (e) { return ''; }
-        }
-        const KING_HASH = 'de53ae6c1c42222d723dd0316c9a693899ee6bd7587a85e84df72c01704bb49c';
-        const QUEEN_HASH = 'bb9d23550bbd0b69bf98ee3c36eaae3cc87307b35dad3ededa2cbd28b4124b75';
-        async function crownCodeOk(code) {
-            try {
-                const norm = String(code || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ç/g, 'c');
-                const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
-                const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-                return hex === KING_HASH ? 'king' : hex === QUEEN_HASH ? 'queen' : null;
-            } catch (e) { return null; }
         }
         const baseNick = (n) => String(n || '').replace(/[⁠⁡⁢]/g, '').trim().toLocaleLowerCase('tr');
         const decorMap = {};
@@ -6333,7 +6308,7 @@ twq('config','rkuxo');
             const parent = badge.parentElement;
             if (!parent) return;
             const txt = badge.textContent || '';
-            const crown = txt.includes(CROWN_MARK) ? 'king' : txt.includes(QUEEN_MARK) ? 'queen' : txt.includes(SPARKLE_MARK) ? 'sparkle' : '';
+            const crown = txt.includes(CROWN_MARK) ? 'king' : '';
             let d = decorMap[baseNick(txt)] || null;
             // Admin etiketi sadece taçlı gerçek admin isminde görünür (adı "Can" olan herkese değil)
             if (d && d.label === 'Admin' && crown !== 'king') d = null;
@@ -6349,8 +6324,6 @@ twq('config','rkuxo');
                 const f = document.createElement('div');
                 f.className = 'crown-float';
                 if (crown === 'king') { const c = document.createElement('span'); c.textContent = '👑'; f.appendChild(c); }
-                if (crown === 'sparkle') { const c = document.createElement('span'); c.className = 'sparkle-spin'; c.textContent = '✨'; f.appendChild(c); }
-                if (crown === 'queen') { const c = document.createElement('span'); c.className = 'queen-crown'; c.textContent = '👑'; f.appendChild(c); }
                 if (d && d.icon) { const c = document.createElement('span'); c.className = 'deco-icon'; c.textContent = d.icon; f.appendChild(c); }
                 box.appendChild(f);
             }
