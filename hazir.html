@@ -7137,7 +7137,7 @@ twq('config','rkuxo');
         // ---- ust uste binen konusma balonlarini ayir ----
         setInterval(() => {
             const bs = Array.from(document.querySelectorAll('.speech-bubble')).filter((b) => !b.classList.contains('hidden'));
-            bs.forEach((b) => { if (b.style.marginBottom) b.style.marginBottom = ''; });
+            bs.forEach((b) => { if (b.style.top) b.style.top = ''; });
             if (bs.length < 2) return;
             const items = bs.map((b) => ({ b, r: b.getBoundingClientRect() })).filter((x) => x.r.width > 0).sort((a, c) => a.r.left - c.r.left);
             const placed = [];
@@ -7150,7 +7150,7 @@ twq('config','rkuxo');
                     const d = r.bottom - hit.top + 4;
                     lift += d; r.top -= d; r.bottom -= d;
                 }
-                if (lift > 0) { const base = parseFloat(getComputedStyle(it.b).marginBottom) || 0; it.b.style.marginBottom = (base + lift) + 'px'; }
+                if (lift > 0) it.b.style.top = (-lift) + 'px';
                 placed.push(r);
             });
         }, 250);
