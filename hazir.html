@@ -7026,7 +7026,7 @@ twq('config','rkuxo');
         try { ref.parentElement.insertBefore(btn, ref); } catch (e) {}
         setInterval(() => { btn.style.display = multi() ? '' : 'none'; }, 1500);
         const copy = async (text) => {
-            try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+            try { const ok = await Promise.race([navigator.clipboard.writeText(text).then(() => true), new Promise((r) => setTimeout(() => r(false), 800))]); if (ok) return true; } catch (e) {}
             try {
                 const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0';
                 document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
