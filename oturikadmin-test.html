@@ -249,8 +249,8 @@
                     if (anonTok()) return { data: { session: session() }, error: null };
                     if (!anonPending) anonPending = (async () => {
                         let old = null;
-                        try { const raw = LEGACY_KEY && JSON.parse(lsGet(LEGACY_KEY) || 'null'); old = raw && raw.user && raw.user.id ? raw.user.id : null; } catch (e) {}
-                        const r = await post('/auth/anon', { old_uid: old }, false);
+                        try { const raw = LEGACY_KEY && JSON.parse(lsGet(LEGACY_KEY) || 'null'); old = raw && typeof raw.access_token === 'string' ? raw.access_token : null; } catch (e) {}
+                        const r = await post('/auth/anon', { old_token: old }, false);
                         if (r.data && r.data.access_token) { memAnon = r.data.access_token; lsSet(K_ANON, memAnon); }
                         anonPending = null;
                         return r;
