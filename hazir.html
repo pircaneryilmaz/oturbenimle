@@ -787,9 +787,112 @@ twq('config','rkuxo');
         const SUPABASE_ANON_KEY = 'sb_publishable_lbDpjEAfBJUMLTuBSYBY_A_O8LXxXQ0';
 
         const isPreviewSandbox = window.location.protocol === 'blob:' || window.location.hostname.includes('usercontent.goog');
-        const sbClient = (!isPreviewSandbox && window.supabase)
-            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-            : null;
+        /* ==== Cloudflare API (veritabanı + giriş) — ?api=1 aç, ?api=0 kapat ==== */
+        // oturika — Cloudflare API istemcisi. Sitedeki sbClient.rpc / .from('reports') / .auth çağrılarını
+        // Supabase yerine Cloudflare'deki API'ye yönlendirir; sitenin geri kalan kodu değişmez.
+        function makeCfClient(opts) {
+            const BASE = opts.base;                       // ör. https://rt.oturika.com/api
+            const LEGACY_KEY = opts.legacyKey || null;    // eski Supabase oturumunun durduğu localStorage anahtarı
+            const K_ANON = 'ob_tok', K_ADM = 'ob_adm';
+            const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+            const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+            const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
+            const parse = (tok) => { try { const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p && p.e > Date.now() / 1000 + 60 ? p : null; } catch (e) { return null; } };
+            let memAnon = null;                           // localStorage kapalıysa bellekte tut
+            const anonTok = () => { const t = lsGet(K_ANON) || memAnon; return t && parse(t) ? t : null; };
+            const admTok = () => { const t = lsGet(K_ADM); if (t && parse(t)) return t; if (t) lsDel(K_ADM); return null; };
+            const bearer = () => admTok() || anonTok();
+
+            async function post(path, body, withAuth) {
+                const headers = { 'content-type': 'application/json' };
+                const t = withAuth === false ? null : bearer();
+                if (t) headers.authorization = 'Bearer ' + t;
+                let res;
+                try { res = await fetch(BASE + path, { method: 'POST', headers, body: JSON.stringify(body === undefined ? {} : body), keepalive: path.endsWith('/online_leave') }); }
+                catch (e) { return { data: null, error: { message: 'baglanti hatasi' } }; }
+                let j = null; try { j = await res.json(); } catch (e) {}
+                if (!res.ok) return { data: null, error: { message: (j && j.message) || ('hata ' + res.status), status: res.status } };
+                return Object.assign({ data: null, error: null }, j || {});
+            }
+
+            const session = () => {
+                const a = admTok();
+                if (a) { const p = parse(a); return { access_token: a, user: { id: p.u, email: p.a, is_anonymous: false } }; }
+                const n = anonTok();
+                if (n) { const p = parse(n); return { access_token: n, user: { id: p.u, is_anonymous: true } }; }
+                return null;
+            };
+            let anonPending = null;
+            const auth = {
+                async getSession() { return { data: { session: session() }, error: null }; },
+                async signInAnonymously() {
+                    if (anonTok()) return { data: { session: session() }, error: null };
+                    if (!anonPending) anonPending = (async () => {
+                        let old = null;
+                        try { const raw = LEGACY_KEY && JSON.parse(lsGet(LEGACY_KEY) || 'null'); old = raw && raw.user && raw.user.id ? raw.user.id : null; } catch (e) {}
+                        const r = await post('/auth/anon', { old_uid: old }, false);
+                        if (r.data && r.data.access_token) { memAnon = r.data.access_token; lsSet(K_ANON, memAnon); }
+                        anonPending = null;
+                        return r;
+                    })();
+                    const r = await anonPending;
+                    return { data: { session: session() }, error: r.error };
+                },
+                async signInWithPassword({ email, password }) {
+                    const p = anonTok() ? parse(anonTok()) : null;
+                    const r = await post('/auth/password', { email, password, uid: p ? p.u : undefined }, false);
+                    if (r.error || !r.data || !r.data.access_token) return { data: { session: null }, error: r.error || { message: 'giris basarisiz' } };
+                    lsSet(K_ADM, r.data.access_token);
+                    return { data: { session: session() }, error: null };
+                },
+                async signOut() { lsDel(K_ADM); return { error: null }; },
+            };
+
+            // .from('reports') — sitede kullanılan zincirler: insert / select + eq, ilike, gte, order, limit
+            function from(table) {
+                const q = { select: '*', filters: [], order: null, limit: null, count: null, head: false };
+                const run = async () => {
+                    if (table !== 'reports') return { data: null, error: { message: 'tablo yok' }, count: null };
+                    const r = await post('/reports/select', q);
+                    return { data: r.data, error: r.error, count: r.count === undefined ? null : r.count };
+                };
+                const b = {
+                    insert: async (row) => (table === 'reports' ? post('/reports/insert', row) : { data: null, error: { message: 'tablo yok' } }),
+                    select(cols, o) { q.select = cols || '*'; if (o && o.count) q.count = o.count; if (o && o.head) q.head = true; return b; },
+                    eq(col, val) { q.filters.push({ op: 'eq', col, val }); return b; },
+                    ilike(col, val) { q.filters.push({ op: 'ilike', col, val }); return b; },
+                    gte(col, val) { q.filters.push({ op: 'gte', col, val }); return b; },
+                    order(col, o) { q.order = { col, asc: !(o && o.ascending === false) }; return b; },
+                    limit(n) { q.limit = n; return b; },
+                    then(res, rej) { return run().then(res, rej); },
+                };
+                return b;
+            }
+
+            // Anlık bağlantı katmanı (installCfRealtime) bu üç fonksiyonun üstüne yazar; Supabase yedeği artık yok.
+            const idle = () => { const c = { state: 'closed', on: () => c, subscribe: () => c, send: async () => 'error', track: async () => 'error', untrack: async () => 'ok', presenceState: () => ({}), unsubscribe: async () => 'ok' }; return c; };
+            return {
+                __cf: true,
+                rpc: (name, args) => post('/rpc/' + name, args || {}),
+                from, auth,
+                channel: () => idle(), removeChannel: async () => 'ok', removeAllChannels: async () => [],
+            };
+        }
+        const CF_API_DEFAULT = false;
+        const CF_API_ON = (() => {
+            let on = CF_API_DEFAULT;
+            try {
+                const q = new URLSearchParams(location.search).get('api');
+                if (q === '1') localStorage.setItem('ob_api', '1');
+                if (q === '0') localStorage.setItem('ob_api', '0');
+                const v = localStorage.getItem('ob_api');
+                if (v === '1') on = true; else if (v === '0') on = false;
+            } catch (e) {}
+            return on;
+        })();
+        const sbClient = isPreviewSandbox ? null
+            : CF_API_ON ? makeCfClient({ base: 'https://rt.oturika.com/api', legacyKey: 'sb-awgpooufynwlbiwhtsnp-auth-token' })
+            : (window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
         // Sayfa yenilense de aynı sekmede aynı kimlik kalır (çevrimiçi sayısı şişmez)
         const CLIENT_ID = (() => {
             try { const c = sessionStorage.getItem('ob_cid'); if (c && /^usr_[a-z0-9]{8,30}$/.test(c)) return c; } catch (e) {}
@@ -969,10 +1072,11 @@ twq('config','rkuxo');
                 const v = localStorage.getItem('ob_cf');
                 if (v === '1') on = true; else if (v === '0') on = false;
             } catch (e) {}
+            if (sbClient && sbClient.__cf) on = true;   // API Cloudflare'deyse anlık bağlantı da orada
             if (!on || !sbClient || !window.WebSocket) return;
             try {
                 window.__cfrt = installCfRealtime(sbClient, {
-                    url: CF_RT_URL, clientId: CLIENT_ID,
+                    url: CF_RT_URL, clientId: CLIENT_ID, fallbackTries: sbClient.__cf ? 1e9 : 3,
                     // Jeton yalnızca e-postayla giriş yapmış (yönetici) oturumda ve yalnızca yönetici kanalı için gönderilir.
                     getToken: async (name) => {
                         if (name !== 'private_oturbenimle_mod') return null;

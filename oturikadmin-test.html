@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="tr" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="google" content="notranslate">
+    <title>oturika admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: #0b0e14; color: #e2e8f0; }
+        .card { background: #131720; border: 1px solid #1f2937; border-radius: 10px; }
+        .inner { background: #0d1118; border: 1px solid #1f2937; border-radius: 8px; }
+        .btn { font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+        .btn:disabled { opacity: .5; cursor: not-allowed; }
+        .btn-warn { background: #3b2a0a; color: #fcd34d; border-color: #92400e; } .btn-warn:hover { background: #78350f; }
+        .btn-assign { background: #3b0a3a; color: #f9a8d4; border-color: #9d174d; } .btn-assign:hover { background: #701a75; }
+        .chip { padding: 6px 10px; border-radius: 999px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 13px; cursor: pointer; }
+        .chip.on { background: #9d174d; border-color: #f472b6; color: #fff; }
+        .btn-kick { background: #1e293b; color: #cbd5e1; border-color: #334155; } .btn-kick:hover { background: #334155; }
+        .btn-mute { background: #172554; color: #93c5fd; border-color: #1d4ed8; } .btn-mute:hover { background: #1e3a8a; }
+        .btn-ban { background: #450a0a; color: #fca5a5; border-color: #b91c1c; } .btn-ban:hover { background: #7f1d1d; }
+        .btn-primary { background: #d97706; color: white; } .btn-primary:hover { background: #f59e0b; }
+        .btn-ghost { background: transparent; color: #94a3b8; border-color: #334155; } .btn-ghost:hover { color: white; border-color: #64748b; }
+        .chip { font-size: 13px; padding: 7px 12px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; cursor: pointer; }
+        .chip.active { background: #d97706; border-color: #f59e0b; color: white; }
+        .tab { padding: 9px 14px; font-size: 14px; font-weight: 600; color: #94a3b8; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+        .tab.active { color: #fcd34d; border-color: #f59e0b; }
+        .badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+        input[type=text], input[type=email], input[type=password], textarea { background: #0d1118; border: 1px solid #334155; border-radius: 6px; padding: 8px 10px; font-size: 14px; color: white; outline: none; }
+        input:focus, textarea:focus { border-color: #f59e0b; }
+    </style>
+<style>#bw-list{display:none!important}</style>
+</head>
+<body class="min-h-screen p-3 sm:p-6">
+
+    <div class="w-full max-w-6xl mx-auto flex flex-col gap-4">
+        <div class="card p-4 flex items-center justify-between gap-3">
+            <div>
+                <h1 class="text-lg sm:text-xl font-bold text-amber-300">🛡️ OTURBENİMLE — Moderasyon & Yönetim</h1>
+                <p class="text-sm text-slate-400">Canlı kullanıcılar, susturma, ban ve şikâyetler</p>
+            </div>
+            <button type="button" id="btn-logout" class="hidden btn btn-ban">Çıkış Yap</button>
+        </div>
+
+        <form id="login-form" class="card p-6 flex flex-col gap-3 max-w-sm mx-auto w-full">
+            <label for="email-input" class="text-sm text-slate-300">Yönetici E-posta</label>
+            <input id="email-input" type="email" autocomplete="username" required placeholder="E-posta adresiniz...">
+            <label for="pass-input" class="text-sm text-slate-300">Şifre</label>
+            <input id="pass-input" type="password" autocomplete="current-password" required placeholder="Şifreniz...">
+            <p id="login-error" class="hidden text-sm text-rose-400">Giriş başarısız. E-posta veya şifrenizi kontrol edin.</p>
+            <button type="submit" class="btn btn-primary py-2.5 mt-1">Güvenli Giriş Yap</button>
+        </form>
+
+        <div id="dashboard-view" class="hidden flex flex-col gap-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="card p-4"><div class="text-sm text-slate-400">Anlık Çevrimiçi</div><div id="stat-online" class="text-2xl font-bold text-emerald-400 mt-1">0</div></div>
+                <div class="card p-4"><div class="text-sm text-slate-400">Aktif Susturma</div><div id="stat-mutes" class="text-2xl font-bold text-sky-400 mt-1">0</div></div>
+                <div class="card p-4"><div class="text-sm text-slate-400">Aktif Ban</div><div id="stat-bans" class="text-2xl font-bold text-rose-400 mt-1">0</div></div>
+                <div class="card p-4"><div class="text-sm text-slate-400">Şikâyet Kaydı</div><div id="stat-reports" class="text-2xl font-bold text-amber-300 mt-1">0</div></div>
+            </div>
+
+            <p id="mod-action-status" class="text-sm min-h-[20px] text-emerald-300"></p>
+
+            <div class="card p-3 flex gap-2 items-center">
+                <input id="broadcast-input" maxlength="200" placeholder="📢 Herkese mesaj yaz..." class="flex-1 bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100">
+                <button type="button" id="btn-broadcast" class="btn bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded text-sm font-bold whitespace-nowrap">Herkese Gönder</button>
+            </div>
+
+            <div class="card p-3 flex flex-col gap-2">
+                <div class="text-sm font-semibold text-rose-300">🚫 Yasaklı Kelimeler <span class="text-xs text-slate-400 font-normal">(eklediğin kelime isimlerde ve mesajlarda 5 dk içinde herkeste engellenir)</span></div>
+                <div class="flex gap-2">
+                    <input id="bw-input" maxlength="40" placeholder="kelime yaz (ör: kotukelime)" class="flex-1 bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100">
+                    <button type="button" id="btn-bw-add" class="btn bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded text-sm font-bold whitespace-nowrap">Ekle</button>
+                </div>
+                <div id="bw-list" class="flex flex-wrap gap-1.5 text-xs"></div>
+            </div>
+
+            <div class="card">
+                <div class="flex gap-1 border-b border-slate-800 px-2 overflow-x-auto">
+                    <button type="button" class="tab active" data-tab="live">🟢 Canlı</button>
+                    <button type="button" class="tab" data-tab="search">🔍 Kullanıcı Ara</button>
+                    <button type="button" class="tab" data-tab="sanctions">⛔ Yaptırımlar</button>
+                    <button type="button" class="tab" data-tab="reports">⚠️ Şikâyetler</button>
+                    <button type="button" class="tab" data-tab="stats">📊 İstatistik</button>
+                    <button type="button" class="tab" data-tab="decor">🎖️ Süsler & Kodlar</button>
+                </div>
+
+                <!-- CANLI -->
+                <div class="tab-panel p-4 flex flex-col gap-3" data-panel="live">
+                    <input id="live-filter" type="text" placeholder="İsimle filtrele...">
+                    <div id="active-users-box" class="flex flex-col gap-2 text-sm">Bağlanıyor...</div>
+                </div>
+
+                <!-- ARA -->
+                <div class="tab-panel hidden p-4 flex flex-col gap-3" data-panel="search">
+                    <form id="search-form" class="flex gap-2">
+                        <input id="search-input" type="text" class="flex-1" placeholder="Kullanıcı adı yaz (boş bırakırsan son girenler listelenir)">
+                        <button type="submit" class="btn btn-primary">Ara</button>
+                    </form>
+                    <p class="text-xs text-slate-500">Son girenler ve sitede şu an olmayanlar da listelenir.</p>
+                    <div id="search-results" class="flex flex-col gap-2 text-sm"></div>
+                </div>
+
+                <!-- YAPTIRIMLAR -->
+                <div class="tab-panel hidden p-4 flex flex-col gap-3" data-panel="sanctions">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-semibold text-slate-300">Aktif olanlar üstte, geçmiş altta</h2>
+                        <button type="button" id="btn-refresh-sanctions" class="btn btn-ghost">Yenile</button>
+                    </div>
+                    <input id="sanctions-filter" type="text" class="w-full" placeholder="🔍 İsimle ara...">
+            <div id="sanctions-box" class="flex flex-col gap-2 text-sm">Yükleniyor...</div>
+                </div>
+
+                <!-- ŞİKAYETLER -->
+                <div class="tab-panel hidden p-4 flex flex-col gap-3" data-panel="reports">
+                    <div class="flex gap-2">
+                        <input id="reports-filter" type="text" class="flex-1" placeholder="Bildirilen / bildiren isme göre filtrele...">
+                        <button type="button" id="btn-refresh" class="btn btn-ghost">Yenile</button>
+                    </div>
+                    <div id="reports-box" class="flex flex-col gap-2 text-sm">Yükleniyor...</div>
+                </div>
+
+                <!-- SÜSLER & KODLAR -->
+                <div class="tab-panel hidden p-4 flex flex-col gap-4" data-panel="decor">
+                    <div class="inner p-3">
+                        <h2 class="text-sm font-semibold text-amber-300 mb-2">🏷️ Atanabilir etiketler</h2>
+                        <div id="decor-labels-list" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div class="inner p-3">
+                        <h2 class="text-sm font-semibold text-amber-300 mb-2">✨ Kafa üstünde dönen süsler</h2>
+                        <div id="decor-icons-list" class="flex flex-wrap gap-2 text-2xl"></div>
+                        <p class="text-xs text-slate-500 mt-2">Atamak için 🟢 Canlı sekmesinde kişinin yanındaki <b>🎖️ Ata</b> düğmesine bas. Etiket kişinin tarayıcısına kaydedilir, siteye her girişinde görünür.</p>
+                    </div>
+                </div>
+
+                <!-- İSTATİSTİK -->
+                <div class="tab-panel hidden p-4 flex flex-col gap-3" data-panel="stats">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-semibold text-slate-300">📊 Son 24 Saat (5 dk'da bir yenilenir)</h2>
+                        <span id="stats-updated" class="text-xs text-slate-500"></span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div class="inner p-3"><div class="text-xs text-slate-400">Giriş (24 sa)</div><div id="stat-visits" class="text-lg font-bold text-sky-400 mt-1">0</div></div>
+                        <div class="inner p-3"><div class="text-xs text-slate-400">En Çok Aynı Anda</div><div id="stat-peak" class="text-lg font-bold text-amber-300 mt-1">0</div></div>
+                        <div class="inner p-3"><div class="text-xs text-slate-400">Toplam Mesaj</div><div id="stat-msgs" class="text-lg font-bold text-emerald-400 mt-1">0</div></div>
+                        <div class="inner p-3"><div class="text-xs text-slate-400">Giriş Başı Mesaj</div><div id="stat-avg" class="text-lg font-bold text-sky-400 mt-1">0</div></div>
+                        <div class="inner p-3"><div class="text-xs text-slate-400">En Çok Tercih</div><div id="stat-top-theme" class="text-lg font-bold text-amber-300 mt-1">-</div></div>
+                    </div>
+                    <table class="w-full text-sm text-slate-300 inner"><thead><tr class="text-slate-400"><th class="text-left p-2">Ortam</th><th class="text-right p-2">Giriş sayısı</th></tr></thead><tbody id="theme-table"></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- İşlem penceresi (Sustur / Banla / Uyarı) -->
+    <div id="action-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3">
+        <div class="card w-full max-w-lg p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <h3 id="am-title" class="text-base font-bold text-amber-300">İşlem</h3>
+                <button type="button" id="am-close" class="btn btn-ghost">✕</button>
+            </div>
+            <div id="am-target" class="text-sm text-slate-300"></div>
+            <div id="am-durations" class="flex flex-wrap gap-2"></div>
+            <label for="am-message" class="text-sm text-slate-400">Kişinin ekranında görünecek mesaj (düzenleyebilirsin):</label>
+            <textarea id="am-message" rows="3"></textarea>
+            <label id="am-ip-row" class="hidden flex items-start gap-2 text-sm text-slate-300">
+                <input id="am-ip" type="checkbox" checked class="mt-1 accent-rose-500">
+                <span>IP adresini de banla <span class="block text-xs text-slate-500">Mobil hatlarda (Turkcell/Vodafone/Türk Telekom) aynı IP'yi başka masum kişiler de kullanabilir; mobil kullanıcıya uzun ban veriyorsan bunu kapatmayı düşün.</span></span>
+            </label>
+            <p id="am-error" class="hidden text-sm text-rose-400"></p>
+            <div class="flex justify-end gap-2 mt-1">
+                <button type="button" id="am-cancel" class="btn btn-ghost">Vazgeç</button>
+                <button type="button" id="am-confirm" class="btn btn-ban">Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ata penceresi -->
+    <div id="assign-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3">
+        <div class="card w-full max-w-lg p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-pink-300">🎖️ Etiket / Süs Ata</h3>
+                <button type="button" id="as-close" class="btn btn-ghost">✕</button>
+            </div>
+            <div id="as-target" class="text-sm text-slate-300"></div>
+            <div class="text-sm text-slate-400">Etiket</div>
+            <div id="as-labels" class="flex flex-wrap gap-2"></div>
+            <input id="as-custom" type="text" maxlength="20" placeholder="ya da kendin yaz (en fazla 20 harf)">
+            <div class="text-sm text-slate-400">Kafa üstündeki süs</div>
+            <div id="as-icons" class="flex flex-wrap gap-2 text-xl"></div>
+            <div class="flex justify-between gap-2 mt-1">
+                <button type="button" id="as-clear" class="btn btn-ghost">Etiketi kaldır</button>
+                <div class="flex gap-2">
+                    <button type="button" id="as-cancel" class="btn btn-ghost">Vazgeç</button>
+                    <button type="button" id="as-confirm" class="btn btn-assign">Ata</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://awgpooufynwlbiwhtsnp.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_lbDpjEAfBJUMLTuBSYBY_A_O8LXxXQ0';
+        /* ==== Cloudflare API — ?api=1 aç, ?api=0 kapat ==== */
+        // oturika — Cloudflare API istemcisi. Sitedeki sbClient.rpc / .from('reports') / .auth çağrılarını
+        // Supabase yerine Cloudflare'deki API'ye yönlendirir; sitenin geri kalan kodu değişmez.
+        function makeCfClient(opts) {
+            const BASE = opts.base;                       // ör. https://rt.oturika.com/api
+            const LEGACY_KEY = opts.legacyKey || null;    // eski Supabase oturumunun durduğu localStorage anahtarı
+            const K_ANON = 'ob_tok', K_ADM = 'ob_adm';
+            const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+            const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+            const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
+            const parse = (tok) => { try { const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p && p.e > Date.now() / 1000 + 60 ? p : null; } catch (e) { return null; } };
+            let memAnon = null;                           // localStorage kapalıysa bellekte tut
+            const anonTok = () => { const t = lsGet(K_ANON) || memAnon; return t && parse(t) ? t : null; };
+            const admTok = () => { const t = lsGet(K_ADM); if (t && parse(t)) return t; if (t) lsDel(K_ADM); return null; };
+            const bearer = () => admTok() || anonTok();
+
+            async function post(path, body, withAuth) {
+                const headers = { 'content-type': 'application/json' };
+                const t = withAuth === false ? null : bearer();
+                if (t) headers.authorization = 'Bearer ' + t;
+                let res;
+                try { res = await fetch(BASE + path, { method: 'POST', headers, body: JSON.stringify(body === undefined ? {} : body), keepalive: path.endsWith('/online_leave') }); }
+                catch (e) { return { data: null, error: { message: 'baglanti hatasi' } }; }
+                let j = null; try { j = await res.json(); } catch (e) {}
+                if (!res.ok) return { data: null, error: { message: (j && j.message) || ('hata ' + res.status), status: res.status } };
+                return Object.assign({ data: null, error: null }, j || {});
+            }
+
+            const session = () => {
+                const a = admTok();
+                if (a) { const p = parse(a); return { access_token: a, user: { id: p.u, email: p.a, is_anonymous: false } }; }
+                const n = anonTok();
+                if (n) { const p = parse(n); return { access_token: n, user: { id: p.u, is_anonymous: true } }; }
+                return null;
+            };
+            let anonPending = null;
+            const auth = {
+                async getSession() { return { data: { session: session() }, error: null }; },
+                async signInAnonymously() {
+                    if (anonTok()) return { data: { session: session() }, error: null };
+                    if (!anonPending) anonPending = (async () => {
+                        let old = null;
+                        try { const raw = LEGACY_KEY && JSON.parse(lsGet(LEGACY_KEY) || 'null'); old = raw && raw.user && raw.user.id ? raw.user.id : null; } catch (e) {}
+                        const r = await post('/auth/anon', { old_uid: old }, false);
+                        if (r.data && r.data.access_token) { memAnon = r.data.access_token; lsSet(K_ANON, memAnon); }
+                        anonPending = null;
+                        return r;
+                    })();
+                    const r = await anonPending;
+                    return { data: { session: session() }, error: r.error };
+                },
+                async signInWithPassword({ email, password }) {
+                    const p = anonTok() ? parse(anonTok()) : null;
+                    const r = await post('/auth/password', { email, password, uid: p ? p.u : undefined }, false);
+                    if (r.error || !r.data || !r.data.access_token) return { data: { session: null }, error: r.error || { message: 'giris basarisiz' } };
+                    lsSet(K_ADM, r.data.access_token);
+                    return { data: { session: session() }, error: null };
+                },
+                async signOut() { lsDel(K_ADM); return { error: null }; },
+            };
+
+            // .from('reports') — sitede kullanılan zincirler: insert / select + eq, ilike, gte, order, limit
+            function from(table) {
+                const q = { select: '*', filters: [], order: null, limit: null, count: null, head: false };
+                const run = async () => {
+                    if (table !== 'reports') return { data: null, error: { message: 'tablo yok' }, count: null };
+                    const r = await post('/reports/select', q);
+                    return { data: r.data, error: r.error, count: r.count === undefined ? null : r.count };
+                };
+                const b = {
+                    insert: async (row) => (table === 'reports' ? post('/reports/insert', row) : { data: null, error: { message: 'tablo yok' } }),
+                    select(cols, o) { q.select = cols || '*'; if (o && o.count) q.count = o.count; if (o && o.head) q.head = true; return b; },
+                    eq(col, val) { q.filters.push({ op: 'eq', col, val }); return b; },
+                    ilike(col, val) { q.filters.push({ op: 'ilike', col, val }); return b; },
+                    gte(col, val) { q.filters.push({ op: 'gte', col, val }); return b; },
+                    order(col, o) { q.order = { col, asc: !(o && o.ascending === false) }; return b; },
+                    limit(n) { q.limit = n; return b; },
+                    then(res, rej) { return run().then(res, rej); },
+                };
+                return b;
+            }
+
+            // Anlık bağlantı katmanı (installCfRealtime) bu üç fonksiyonun üstüne yazar; Supabase yedeği artık yok.
+            const idle = () => { const c = { state: 'closed', on: () => c, subscribe: () => c, send: async () => 'error', track: async () => 'error', untrack: async () => 'ok', presenceState: () => ({}), unsubscribe: async () => 'ok' }; return c; };
+            return {
+                __cf: true,
+                rpc: (name, args) => post('/rpc/' + name, args || {}),
+                from, auth,
+                channel: () => idle(), removeChannel: async () => 'ok', removeAllChannels: async () => [],
+            };
+        }
+        const CF_API_DEFAULT = false;
+        const CF_API_ON = (() => {
+            let on = CF_API_DEFAULT;
+            try {
+                const q = new URLSearchParams(location.search).get('api');
+                if (q === '1') localStorage.setItem('ob_api', '1');
+                if (q === '0') localStorage.setItem('ob_api', '0');
+                const v = localStorage.getItem('ob_api');
+                if (v === '1') on = true; else if (v === '0') on = false;
+            } catch (e) {}
+            return on;
+        })();
+        const sb = CF_API_ON ? makeCfClient({ base: 'https://rt.oturika.com/api', legacyKey: 'sb-awgpooufynwlbiwhtsnp-auth-token' }) : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        /* ==== Cloudflare realtime (deneme) — sitedekiyle aynı bayrak: ?cf=1 aç, ?cf=0 kapat ==== */
+        // oturika — Cloudflare realtime uyarlama katmanı (istemci) · v2 (2 Aralık 03:00)
+        // Sitedeki sbClient.channel(...).on(...).subscribe(...), .send, .track, .untrack, .presenceState,
+        // sbClient.removeChannel ve sbClient.removeAllChannels çağrılarını Cloudflare'deki odaya yönlendirir.
+        // Veritabanı çağrıları (rpc, from, auth) Supabase'de kalır.
+        //
+        // GERİ DÖNÜŞ (Supabase'e düşme):
+        //  - Bir kanal ilk bağlantıyı FALLBACK_TRIES denemede kuramazsa o kanal sessizce gerçek
+        //    Supabase kanalına aktarılır (aynı ad, aynı ayar, aynı dinleyiciler) ve bu sekmede
+        //    bundan sonra açılan bütün kanallar doğrudan Supabase'e gider.
+        //  - Katman hiç kurulmazsa (bayrak kapalı) site tamamen eskisi gibi çalışır.
+        function installCfRealtime(sbClient, opts) {
+            const WS_URL = opts.url;
+            const CLIENT_ID = opts.clientId;
+            const getToken = opts.getToken || null;          // (kanalAdı) => Supabase jetonu ya da null (yalnızca yöneticiler için)
+            const FALLBACK_TRIES = opts.fallbackTries || 3;  // ilk bağlantıda kaç başarısız denemeden sonra Supabase'e düşülsün
+            const onFallback = opts.onFallback || null;
+            const live = new Set();
+            const origChannel = sbClient.channel.bind(sbClient);
+            const origRemove = sbClient.removeChannel.bind(sbClient);
+            const origRemoveAll = sbClient.removeAllChannels ? sbClient.removeAllChannels.bind(sbClient) : null;
+            let fellBack = false;   // bu sekmede Cloudflare'e ulaşılamadıysa true
+
+            function makeChannel(name, chOpts) {
+                const ch = {
+                    topic: 'realtime:' + name,
+                    state: 'closed',
+                    _name: name, _opts: chOpts, _ws: null, _on: [], _cb: null, _pres: {}, _meta: null,
+                    _closed: false, _tries: 0, _queue: [], _ping: null, _subscribedOnce: false, _sb: null,
+                    _cf: true,
+                };
+                const emit = (kind, event, arg) => {
+                    ch._on.forEach((h) => { if (h.kind === kind && (h.event === event || h.event === '*')) { try { h.fn(arg); } catch (e) {} } });
+                };
+                const raw = (obj) => {
+                    const s = JSON.stringify(obj);
+                    if (ch._ws && ch._ws.readyState === 1) { try { ch._ws.send(s); return true; } catch (e) {} }
+                    if (ch._queue.length < 30) ch._queue.push(s);
+                    return false;
+                };
+                // Cloudflare'e ulaşılamadı: aynı kanalı Supabase'de aç, dinleyicileri ve presence'ı taşı.
+                const toSupabase = () => {
+                    if (ch._sb || ch._closed) return;
+                    if (!fellBack) { fellBack = true; try { onFallback && onFallback(name); } catch (e) {} }
+                    clearInterval(ch._ping);
+                    try { if (ch._ws) ch._ws.close(1000); } catch (e) {}
+                    ch._ws = null;
+                    const sb = ch._opts !== undefined ? origChannel(name, ch._opts) : origChannel(name);
+                    ch._sb = sb;
+                    ch._on.forEach((h) => { try { sb.on(h.kind, { event: h.event }, h.fn); } catch (e) {} });
+                    sb.subscribe((status) => {
+                        ch.state = sb.state;
+                        if (status === 'SUBSCRIBED' && ch._meta) { try { sb.track(ch._meta); } catch (e) {} }
+                        if (ch._cb) { try { ch._cb(status); } catch (e) {} }
+                    });
+                };
+                const connect = async () => {
+                    if (ch._closed || ch._sb) return;
+                    let url = WS_URL + '?room=' + encodeURIComponent(name) + '&id=' + encodeURIComponent(CLIENT_ID);
+                    if (getToken) { try { const t = await getToken(name); if (t) url += '&token=' + encodeURIComponent(t); } catch (e) {} }
+                    let ws;
+                    try { ws = new WebSocket(url); } catch (e) { return retry(); }
+                    ch._ws = ws; ch.state = 'joining';
+                    ws.onopen = () => {
+                        if (ch._ws !== ws) return;
+                        ch._tries = 0; ch.state = 'joined';
+                        clearInterval(ch._ping);
+                        ch._ping = setInterval(() => { try { if (ws.readyState === 1) ws.send('ping'); } catch (e) {} }, 25000);
+                        if (ch._meta) raw({ t: 'track', p: ch._meta });           // yeniden bağlanınca presence'ı geri yükle
+                        const q = ch._queue; ch._queue = [];
+                        q.forEach((s) => { try { ws.send(s); } catch (e) {} });
+                        // Supabase gibi: her (yeniden) bağlantıda SUBSCRIBED bildirilir; site selamını ve presence'ı tazeler.
+                        ch._subscribedOnce = true; if (ch._cb) { try { ch._cb('SUBSCRIBED'); } catch (e) {} }
+                    };
+                    ws.onmessage = (ev) => {
+                        if (ev.data === 'pong') return;
+                        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+                        if (!m) return;
+                        if (m.t === 'b') emit('broadcast', m.e, { event: m.e, payload: m.p, type: 'broadcast' });
+                        else if (m.t === 'sync') { ch._pres = m.s || {}; emit('presence', 'sync', {}); }
+                    };
+                    ws.onclose = () => { clearInterval(ch._ping); if (ch._ws === ws) { ch._ws = null; ch.state = 'closed'; retry(); } };
+                    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+                };
+                const retry = () => {
+                    if (ch._closed || ch._sb) return;
+                    ch._tries++;
+                    // Hiç bağlanamadıysak Supabase'e düş (kullanıcı beklemesin).
+                    if (!ch._subscribedOnce && ch._tries >= FALLBACK_TRIES) return toSupabase();
+                    const delay = Math.min(15000, 600 * Math.pow(2, ch._tries - 1)) + Math.random() * 300;
+                    setTimeout(connect, delay);
+                };
+
+                ch.on = (kind, filter, fn) => {
+                    const h = { kind, event: (filter && filter.event) || '*', fn };
+                    ch._on.push(h);
+                    if (ch._sb) { try { ch._sb.on(kind, filter, fn); } catch (e) {} }
+                    return ch;
+                };
+                ch.subscribe = (cb) => { ch._cb = cb || null; if (fellBack) toSupabase(); else connect(); return ch; };
+                ch.send = (msg) => {
+                    if (ch._sb) return ch._sb.send(msg);
+                    if (!msg || msg.type !== 'broadcast') return Promise.resolve('error');
+                    return Promise.resolve(raw({ t: 'b', e: msg.event, p: msg.payload }) ? 'ok' : 'queued');
+                };
+                ch.track = (meta) => {
+                    ch._meta = meta || {};
+                    if (ch._sb) return ch._sb.track(ch._meta);
+                    raw({ t: 'track', p: ch._meta }); return Promise.resolve('ok');
+                };
+                ch.untrack = () => {
+                    ch._meta = null;
+                    if (ch._sb) return ch._sb.untrack();
+                    raw({ t: 'untrack' }); return Promise.resolve('ok');
+                };
+                ch.presenceState = () => {
+                    if (ch._sb) return ch._sb.presenceState();
+                    // Supabase biçimi: { anahtar: [ {..meta} ] }
+                    const out = {};
+                    Object.keys(ch._pres).forEach((k) => { out[k] = (ch._pres[k] || []).map((m) => Object.assign({}, m)); });
+                    return out;
+                };
+                ch.unsubscribe = () => {
+                    ch._closed = true; clearInterval(ch._ping);
+                    live.delete(ch);
+                    if (ch._sb) { const sb = ch._sb; return origRemove(sb); }
+                    try { if (ch._ws) ch._ws.close(1000); } catch (e) {}
+                    ch._ws = null; ch.state = 'closed';
+                    return Promise.resolve('ok');
+                };
+                live.add(ch);
+                return ch;
+            }
+
+            sbClient.channel = function (name, chOpts) {
+                if (fellBack) return origChannel.apply(sbClient, arguments);   // önceden düşmüşsek doğrudan Supabase
+                return makeChannel(String(name), chOpts);
+            };
+            sbClient.removeChannel = function (ch) {
+                if (ch && ch._cf) return ch.unsubscribe();
+                return origRemove(ch);
+            };
+            sbClient.removeAllChannels = function () {
+                Array.from(live).forEach((ch) => { try { ch.unsubscribe(); } catch (e) {} });
+                return origRemoveAll ? origRemoveAll() : Promise.resolve([]);
+            };
+            // Sekme görünür olunca kopmuş bağlantılar hemen yeniden denensin.
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState !== 'visible') return;
+                live.forEach((ch) => { if (!ch._ws && !ch._closed && !ch._sb) ch._tries = Math.min(ch._tries, 1); });
+            });
+            return {
+                get fellBack() { return fellBack; },
+                uninstall() { sbClient.channel = origChannel; sbClient.removeChannel = origRemove; if (origRemoveAll) sbClient.removeAllChannels = origRemoveAll; },
+            };
+        }
+        const CF_RT_DEFAULT = true;
+        (function () {
+            let on = CF_RT_DEFAULT;
+            try {
+                const q = new URLSearchParams(location.search).get('cf');
+                if (q === '1') localStorage.setItem('ob_cf', '1');
+                if (q === '0') localStorage.setItem('ob_cf', '0');
+                const v = localStorage.getItem('ob_cf');
+                if (v === '1') on = true; else if (v === '0') on = false;
+            } catch (e) {}
+            if (sb.__cf) on = true;
+            if (!on || !window.WebSocket) return;
+            const id = 'adm_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+            window.__cfrt = installCfRealtime(sb, {
+                url: 'wss://rt.oturika.com/ws', clientId: id, fallbackTries: sb.__cf ? 1e9 : 3,
+                getToken: async () => { const { data } = await sb.auth.getSession(); return data && data.session ? data.session.access_token : null; },
+            });
+        })();
+
+        const THEME_NAMES = { cafe: 'Kafe', campfire: 'Gece Kamp Ateşi', beach: 'Sahilde Bank', club: 'Gece Kulübü' };
+        const MUTE_OPTIONS = [[1, '1 dk'], [5, '5 dk'], [10, '10 dk']];
+        const BAN_OPTIONS = [[30, '30 dk'], [60, '1 saat'], [180, '3 saat'], [360, '6 saat'], [720, '12 saat'], [1440, '1 gün'], [null, 'Süresiz']];
+        const WARN_MESSAGE = '⚠️ Kurallara aykırı davranışın nedeniyle uyarı aldın. Aranızdayım, sizi izliyorum. Tekrar edersen siteden uzaklaştırılırsın.';
+        const muteMessage = (label) => `⚠️ Kurallara uymadığın için ${label} susturuldun. Aranızdayım, sizi izliyorum. Tekrar edersen siteden uzaklaştırılırsın.`;
+        const BAN_MESSAGE = 'Topluluk kurallarını ihlal ettiğin için siteden uzaklaştırıldın.';
+
+        let presenceChannel = null;
+        let modChannel = null;
+        let modReady = false;
+        let onlineUsers = [];
+        let allReports = [];
+
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+        function fmtLeft(iso) {
+            if (!iso) return 'Süresiz';
+            const ms = new Date(iso).getTime() - Date.now();
+            if (ms <= 0) return 'Bitti';
+            const m = Math.ceil(ms / 60000);
+            if (m < 60) return `${m} dk kaldı`;
+            const h = Math.floor(m / 60);
+            if (h < 24) return `${h} sa ${m % 60} dk kaldı`;
+            return `${Math.floor(h / 24)} gün ${h % 24} sa kaldı`;
+        }
+        function setStatus(msg, isErr = false) {
+            const el = document.getElementById('mod-action-status');
+            el.className = 'text-sm min-h-[20px] ' + (isErr ? 'text-rose-400' : 'text-emerald-300');
+            el.textContent = msg;
+        }
+
+        // ---------- Sekmeler ----------
+        document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => openTab(t.dataset.tab)));
+        function openTab(name) {
+            document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+            document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
+            if (name === 'sanctions') fetchSanctions();
+            if (name === 'reports') fetchReports();
+            if (name === 'stats') fetchSiteStats();
+            if (name === 'search' && !document.getElementById('search-results').innerHTML) runSearch('');
+        }
+
+        // ---------- Oturum ----------
+        async function checkSession() {
+            try {
+                const { data } = await sb.auth.getSession();
+                if (data?.session && !data.session.user.is_anonymous) showDashboard();
+            } catch (err) { console.error('Oturum kontrolü hatası:', err); }
+        }
+
+        function showDashboard() {
+            document.getElementById('login-form').classList.add('hidden');
+            document.getElementById('dashboard-view').classList.remove('hidden');
+            document.getElementById('btn-logout').classList.remove('hidden');
+            startChannels();
+            fetchSiteStats();
+            fetchReports();
+            fetchSanctions();
+        }
+
+        // ---------- Canlı kanal & komutlar ----------
+        function startChannels() {
+            if (!modChannel) {
+                modChannel = sb.channel('private_oturbenimle_mod', { config: { private: true, broadcast: { ack: true } } });
+                modChannel.subscribe((st) => { if (st === 'SUBSCRIBED') { modReady = true; setStatus('🟢 Canlı moderasyon kanalı aktif.'); } });
+            }
+            // Online liste artık Realtime presence yerine veritabanından (admin_online_list)
+            syncUsers();
+            setInterval(syncUsers, 10000);
+        }
+
+        async function sendMod(eventName, payload) {
+            if (!modChannel) startChannels();
+            for (let i = 0; i < 15 && !modReady; i++) await new Promise((r) => setTimeout(r, 100));
+            const res = await modChannel.send({ type: 'broadcast', event: eventName, payload });
+            if (res === 'error' || res === 'timed out') { setStatus(`Komut iletilemedi (${res}). Sayfayı yenileyip tekrar dene.`, true); return false; }
+            return true;
+        }
+
+        document.getElementById('btn-broadcast').addEventListener('click', async () => {
+            const inp = document.getElementById('broadcast-input');
+            const text = inp.value.trim();
+            if (!text) return;
+            if (await sendMod('admin_broadcast', { text })) { setStatus('📢 Mesaj herkese gönderildi.'); inp.value = ''; }
+        });
+        async function loadBw() {
+            const box = document.getElementById('bw-list');
+            try {
+                const { data } = await sb.rpc('get_banned_words');
+                box.replaceChildren();
+                (data || []).forEach((w) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200';
+                    chip.textContent = w + ' ';
+                    const x = document.createElement('button');
+                    x.type = 'button'; x.textContent = '✕'; x.className = 'text-rose-400 hover:text-rose-300';
+                    x.addEventListener('click', async () => { const r = await sb.rpc('admin_remove_banned_word', { p_word: w }); if (r.error) setStatus('Silinemedi: ' + r.error.message, true); loadBw(); });
+                    chip.appendChild(x); box.appendChild(chip);
+                });
+                if (!(data || []).length) box.textContent = 'Henüz eklenmiş kelime yok.';
+            } catch (e) {}
+        }
+        document.getElementById('btn-bw-add').addEventListener('click', async () => {
+            const inp = document.getElementById('bw-input');
+            const w = inp.value.trim();
+            if (w.length < 2) return;
+            const r = await sb.rpc('admin_add_banned_word', { p_word: w });
+            if (r.error) { setStatus('Eklenemedi: ' + r.error.message, true); return; }
+            inp.value = ''; setStatus('🚫 "' + w + '" yasaklı kelimelere eklendi.'); loadBw();
+        });
+        document.getElementById('bw-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-bw-add').click(); });
+        setTimeout(loadBw, 1500);
+        document.getElementById('broadcast-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-broadcast').click(); });
+
+        async function syncUsers() {
+            try {
+                const { data, error } = await sb.rpc('admin_online_list');
+                if (error || !Array.isArray(data)) return;
+                onlineUsers = data.map((u) => ({ id: String(u.id || '').trim(), name: u.name || 'Misafir', theme: u.theme, room: u.room, joinedAt: u.joined_at })).filter((u) => u.id);
+            } catch (e) { return; }
+            document.getElementById('stat-online').textContent = onlineUsers.length;
+            renderLive();
+        }
+
+        function actionButtons(clientId, name, uid, online) {
+            const d = `data-id="${esc(clientId || '')}" data-uid="${esc(uid || '')}" data-name="${esc(name)}"`;
+            return `<div class="flex flex-wrap gap-1.5">
+                ${online ? `<button type="button" class="btn btn-assign act" data-act="assign" ${d}>🎖️ Ata</button>
+                <button type="button" class="btn btn-warn act" data-act="warn" ${d}>Uyarı</button>
+                <button type="button" class="btn btn-kick act" data-act="kick" ${d}>Çıkar</button>` : ''}
+                <button type="button" class="btn btn-mute act" data-act="mute" ${d}>Sustur</button>
+                <button type="button" class="btn btn-ban act" data-act="ban" ${d}>Banla</button>
+            </div>`;
+        }
+
+        function renderLive() {
+            const box = document.getElementById('active-users-box');
+            const q = document.getElementById('live-filter').value.trim().toLocaleLowerCase('tr');
+            const list = onlineUsers.filter((u) => !q || String(u.name || '').toLocaleLowerCase('tr').includes(q));
+            if (!list.length) { box.innerHTML = `<span class="text-slate-500">${onlineUsers.length ? 'Eşleşen kullanıcı yok.' : 'Şu an aktif kullanıcı yok.'}</span>`; return; }
+            box.innerHTML = list.map((u) => {
+                const name = u.name || 'Misafir';
+                const since = u.joinedAt ? Math.max(0, Math.round((Date.now() - new Date(u.joinedAt).getTime()) / 60000)) : null;
+                return `<div class="inner p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-semibold text-emerald-300 truncate">• ${esc(name)}</div>
+                        <div class="text-xs text-slate-400">${esc(THEME_NAMES[u.theme] || u.theme || 'Lobi')}${since !== null ? ` · ${since} dk önce bağlandı` : ''}</div>
+                    </div>
+                    ${actionButtons(u.id, name, '', true)}
+                </div>`;
+            }).join('');
+        }
+        document.getElementById('live-filter').addEventListener('input', renderLive);
+
+        // Buton tıklamaları (tüm listeler için tek dinleyici)
+        document.addEventListener('click', async (e) => {
+            const btn = e.target.closest('.act');
+            if (!btn) return;
+            const target = { clientId: btn.dataset.id || null, uid: btn.dataset.uid || null, name: btn.dataset.name || 'Kullanıcı' };
+            const act = btn.dataset.act;
+            if (act === 'kick') {
+                if (!target.clientId) return;
+                btn.disabled = true;
+                if (await sendMod('admin_kick', { targetId: target.clientId, targetName: target.name })) setStatus(`✅ "${target.name}" oyundan çıkarıldı.`);
+                setTimeout(() => { btn.disabled = false; }, 1200);
+            } else if (act === 'assign') {
+                openAssign(target);
+            } else if (act === 'warn') {
+                openActionModal('warn', target);
+            } else if (act === 'mute') {
+                openActionModal('mute', target);
+            } else if (act === 'ban') {
+                openActionModal('ban', target);
+            } else if (act === 'find') {
+                document.getElementById('search-input').value = target.name;
+                openTab('search');
+                runSearch(target.name);
+            } else if (act === 'revoke') {
+                btn.disabled = true;
+                const { error } = await sb.rpc('admin_revoke_sanction', { p_id: Number(btn.dataset.sid) });
+                if (error) { setStatus('Kaldırılamadı: ' + error.message, true); btn.disabled = false; return; }
+                if (btn.dataset.kind === 'mute' && target.clientId) await sendMod('admin_unmute', { targetId: target.clientId });
+                setStatus(`✅ "${target.name}" için ${btn.dataset.kind === 'ban' ? 'ban' : 'susturma'} kaldırıldı.`);
+                fetchSanctions();
+            }
+        });
+
+        // ---------- İşlem penceresi ----------
+        let modalState = null;
+        function openActionModal(kind, target) {
+            modalState = { kind, target, minutes: kind === 'mute' ? 5 : (kind === 'ban' ? 60 : null) };
+            const titles = { warn: '⚠️ Uyarı Gönder', mute: '🔇 Sustur', ban: '⛔ Banla' };
+            document.getElementById('am-title').textContent = titles[kind];
+            document.getElementById('am-target').innerHTML = `Kişi: <b class="text-white">${esc(target.name)}</b>`;
+            document.getElementById('am-ip-row').classList.toggle('hidden', kind !== 'ban');
+            document.getElementById('am-ip').checked = true;
+            document.getElementById('am-error').classList.add('hidden');
+            const confirmBtn = document.getElementById('am-confirm');
+            confirmBtn.className = 'btn ' + (kind === 'ban' ? 'btn-ban' : kind === 'mute' ? 'btn-mute' : 'btn-warn');
+            confirmBtn.textContent = kind === 'ban' ? 'Banla' : kind === 'mute' ? 'Sustur' : 'Uyarıyı Gönder';
+            confirmBtn.disabled = false;
+            const opts = kind === 'mute' ? MUTE_OPTIONS : kind === 'ban' ? BAN_OPTIONS : [];
+            const durBox = document.getElementById('am-durations');
+            durBox.innerHTML = opts.map(([m, l]) => `<button type="button" class="chip${m === modalState.minutes ? ' active' : ''}" data-min="${m === null ? '' : m}" data-label="${l}">${l}</button>`).join('');
+            durBox.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+                durBox.querySelectorAll('.chip').forEach((x) => x.classList.remove('active'));
+                c.classList.add('active');
+                modalState.minutes = c.dataset.min === '' ? null : Number(c.dataset.min);
+                if (kind === 'mute') document.getElementById('am-message').value = muteMessage(c.dataset.label);
+            }));
+            document.getElementById('am-message').value = kind === 'mute' ? muteMessage('5 dk') : kind === 'ban' ? BAN_MESSAGE : WARN_MESSAGE;
+            document.getElementById('action-modal').classList.remove('hidden');
+        }
+        const closeModal = () => { document.getElementById('action-modal').classList.add('hidden'); modalState = null; };
+        document.getElementById('am-close').addEventListener('click', closeModal);
+
+        // ---------- Etiket / süs atama ----------
+        const DECOR_LABELS = ['Kamp Sorumlusu', 'Kampçı', 'Çaycı', 'Mangalcı', 'Boş Beleş', 'Ateş Bekçisi', 'Gece Kuşu', 'Hikâyeci', 'Sahil Sakini', 'DJ', 'Moderatör', 'Yavşak', 'Konuşmayın Bunla', 'Ruh Hastası', 'Kızlar Uzak Durun Bundan'];
+        const DECOR_ICONS = ['⭐', '🔥', '😇', '🌈', '🎩', '💎', '🍀', '🎸', '☕', '🦉', '🌙', '🎈', '🦋', '⚡', '🍢'];
+        let assignState = null;
+        function chips(boxId, items, sel, onPick) {
+            const box = document.getElementById(boxId);
+            box.innerHTML = '';
+            items.forEach((it) => {
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'chip' + (it === sel ? ' on' : ''); b.textContent = it;
+                b.addEventListener('click', () => onPick(it === sel ? null : it));
+                box.appendChild(b);
+            });
+        }
+        function renderAssign() {
+            chips('as-labels', DECOR_LABELS, assignState.label, (v) => { assignState.label = v; document.getElementById('as-custom').value = ''; renderAssign(); });
+            chips('as-icons', DECOR_ICONS, assignState.icon, (v) => { assignState.icon = v; renderAssign(); });
+        }
+        function openAssign(target) {
+            assignState = { target, label: null, icon: null };
+            document.getElementById('as-target').innerHTML = `Kişi: <b class="text-white">${esc(target.name)}</b>`;
+            document.getElementById('as-custom').value = '';
+            renderAssign();
+            document.getElementById('assign-modal').classList.remove('hidden');
+        }
+        function closeAssign() { document.getElementById('assign-modal').classList.add('hidden'); assignState = null; }
+        async function sendDecor(label, icon) {
+            const t = assignState.target;
+            const ok = await sendMod('admin_decor', { targetId: t.clientId, targetName: t.name, label, icon });
+            if (ok) setStatus(label || icon ? `✅ "${t.name}" kişisine ${icon || ''} ${label || ''} atandı.` : `✅ "${t.name}" kişisinin etiketi kaldırıldı.`);
+            closeAssign();
+        }
+        document.getElementById('as-close').addEventListener('click', closeAssign);
+        document.getElementById('as-cancel').addEventListener('click', closeAssign);
+        document.getElementById('as-clear').addEventListener('click', () => sendDecor(null, null));
+        document.getElementById('as-confirm').addEventListener('click', () => {
+            const custom = document.getElementById('as-custom').value.trim().slice(0, 20);
+            const label = custom || assignState.label;
+            if (!label && !assignState.icon) { setStatus('Bir etiket ya da süs seç.', true); return; }
+            sendDecor(label || null, assignState.icon || null);
+        });
+        document.getElementById('decor-labels-list').innerHTML = DECOR_LABELS.map((l) => `<span class="chip">${esc(l)}</span>`).join('');
+        document.getElementById('decor-icons-list').innerHTML = DECOR_ICONS.map((i) => `<span>${i}</span>`).join(' ');
+        document.getElementById('am-cancel').addEventListener('click', closeModal);
+
+        document.getElementById('am-confirm').addEventListener('click', async () => {
+            if (!modalState) return;
+            const { kind, target, minutes } = modalState;
+            const message = document.getElementById('am-message').value.trim().slice(0, 300);
+            const errEl = document.getElementById('am-error');
+            const btn = document.getElementById('am-confirm');
+            btn.disabled = true;
+            try {
+                if (kind === 'warn') {
+                    if (await sendMod('admin_warning', { targetId: target.clientId, targetName: target.name, seconds: 10, message })) setStatus(`🚨 "${target.name}" ekranına uyarı gönderildi.`);
+                    closeModal();
+                    return;
+                }
+                const { data, error } = await sb.rpc('admin_sanction', {
+                    p_client_id: target.clientId,
+                    p_uid: target.uid || null,
+                    p_kind: kind,
+                    p_minutes: minutes,
+                    p_message: message,
+                    p_by_ip: kind === 'ban' ? document.getElementById('am-ip').checked : false
+                });
+                if (error || !data) throw new Error(error?.message || 'Bilinmeyen hata');
+                const liveId = data.client_id || target.clientId;
+                if (liveId) {
+                    await sendMod(kind === 'ban' ? 'admin_ban' : 'admin_mute', {
+                        targetId: liveId, until: data.expires_at, message, banId: data.id
+                    });
+                }
+                const label = minutes === null ? 'süresiz' : (minutes >= 60 ? `${minutes / 60} saat` : `${minutes} dk`);
+                setStatus(kind === 'ban' ? `⛔ "${target.name}" ${label} banlandı.` : `🔇 "${target.name}" ${label} susturuldu.`);
+                closeModal();
+                fetchSanctions();
+            } catch (err) {
+                const msg = String(err.message || err);
+                errEl.textContent = msg.includes('kullanici bulunamadi')
+                    ? 'Bu kişinin kaydı henüz oluşmamış (siteyi eski sürümle açmış olabilir). "Çıkar" ile at, sayfayı yenileyince kaydı oluşur.'
+                    : 'İşlem başarısız: ' + msg;
+                errEl.classList.remove('hidden');
+                btn.disabled = false;
+            }
+        });
+
+        // ---------- Arama ----------
+        async function runSearch(q) {
+            const box = document.getElementById('search-results');
+            box.innerHTML = '<span class="text-slate-500">Aranıyor...</span>';
+            const { data, error } = await sb.rpc('admin_find_visitors', { p_query: q || '' });
+            if (error) { box.innerHTML = `<span class="text-rose-400">Arama yapılamadı: ${esc(error.message)}</span>`; return; }
+            if (!data || !data.length) { box.innerHTML = '<span class="text-slate-500">Kimse bulunamadı.</span>'; return; }
+            const onlineIds = new Set(onlineUsers.map((u) => u.id));
+            box.innerHTML = data.map((v) => {
+                const online = onlineIds.has(v.client_id);
+                const badges = [
+                    online ? '<span class="badge bg-emerald-900 text-emerald-300">çevrimiçi</span>' : '',
+                    v.banned ? `<span class="badge bg-rose-900 text-rose-200">banlı · ${esc(fmtLeft(v.ban_until))}</span>` : '',
+                    v.mute_until ? `<span class="badge bg-blue-900 text-blue-200">susturulmuş · ${esc(fmtLeft(v.mute_until))}</span>` : '',
+                    v.report_count > 0 ? `<span class="badge bg-amber-900 text-amber-200">${v.report_count} şikâyet</span>` : ''
+                ].join(' ');
+                return `<div class="inner p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-semibold text-white">${esc(v.name || '(isimsiz)')} ${badges}</div>
+                        <div class="text-xs text-slate-400">Son görülme: ${esc(fmtDate(v.last_seen))} · ${esc(THEME_NAMES[v.theme] || v.theme || 'Lobi')} · IP: ${esc(v.ip || '-')}</div>
+                    </div>
+                    ${actionButtons(v.client_id, v.name || 'Kullanıcı', v.uid, online)}
+                </div>`;
+            }).join('');
+        }
+        document.getElementById('search-form').addEventListener('submit', (e) => { e.preventDefault(); runSearch(document.getElementById('search-input').value.trim()); });
+
+        // ---------- Yaptırımlar ----------
+        async function fetchSanctions() {
+            const box = document.getElementById('sanctions-box');
+            const { data, error } = await sb.rpc('admin_list_sanctions');
+            if (error) { box.innerHTML = `<span class="text-rose-400">Yüklenemedi: ${esc(error.message)}</span>`; return; }
+            const list = (data || []).sort((a, b) => (b.active - a.active) || (new Date(b.created_at) - new Date(a.created_at)));
+            document.getElementById('stat-mutes').textContent = list.filter((s) => s.active && s.kind === 'mute').length;
+            document.getElementById('stat-bans').textContent = list.filter((s) => s.active && s.kind === 'ban').length;
+            if (!list.length) { box.innerHTML = '<span class="text-slate-500">Henüz susturma veya ban yok.</span>'; return; }
+            box.innerHTML = list.map((s) => {
+                const kindLabel = s.kind === 'ban' ? '<span class="badge bg-rose-900 text-rose-200">BAN</span>' : '<span class="badge bg-blue-900 text-blue-200">SUSTURMA</span>';
+                const state = s.active ? `<span class="text-amber-300">${esc(fmtLeft(s.expires_at))}</span>`
+                    : `<span class="text-slate-500">${s.revoked_at ? 'Kaldırıldı' : 'Süresi doldu'}</span>`;
+                return `<div class="inner p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${s.active ? '' : 'opacity-60'}">
+                    <div class="min-w-0">
+                        <div class="font-semibold text-white">${kindLabel} ${esc(s.target_name || '(isimsiz)')} · ${state}</div>
+                        <div class="text-xs text-slate-400">Verildi: ${esc(fmtDate(s.created_at))}${s.target_ip ? ` · IP: ${esc(s.target_ip)}` : ''}${s.message ? ` · "${esc(s.message)}"` : ''}</div>
+                    </div>
+                    ${s.active ? `<button type="button" class="btn btn-ghost act" data-act="revoke" data-sid="${s.id}" data-kind="${s.kind}" data-name="${esc(s.target_name || '')}" data-id="${esc(s.client_id || '')}" data-uid="${esc(s.target_uid || '')}">Kaldır</button>` : ''}
+                </div>`;
+            }).join('');
+        }
+        document.getElementById('btn-refresh-sanctions').addEventListener('click', fetchSanctions);
+
+        // ---------- Şikâyetler ----------
+        async function fetchReports() {
+            const box = document.getElementById('reports-box');
+            const { data, error } = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(100);
+            if (error) { box.innerHTML = '<span class="text-rose-400">Bildirimler yüklenemedi.</span>'; return; }
+            allReports = data || [];
+            document.getElementById('stat-reports').textContent = allReports.length; try { const t0 = new Date(); t0.setHours(0,0,0,0); const { count } = await sb.from('reports').select('id', { count: 'exact', head: true }).gte('created_at', t0.toISOString()); if (typeof count === 'number') document.getElementById('stat-reports').textContent = count + ' (bugün)'; } catch (e) {}
+            renderReports();
+        }
+        function renderReports() {
+            const box = document.getElementById('reports-box');
+            const q = document.getElementById('reports-filter').value.trim().toLocaleLowerCase('tr');
+            const list = allReports.filter((r) => !q || `${r.reported_name} ${r.reporter_name}`.toLocaleLowerCase('tr').includes(q));
+            if (!list.length) { box.innerHTML = `<span class="text-slate-500">${allReports.length ? 'Eşleşen şikâyet yok.' : 'Henüz şikâyet kaydı yok.'}</span>`; return; }
+            box.innerHTML = list.map((r) => `<div class="inner p-3 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-rose-300 font-semibold">Bildirilen: ${esc(r.reported_name)}</span>
+                    <span class="text-xs text-slate-500">${esc(new Date(r.created_at).toLocaleString('tr-TR'))}</span>
+                </div>
+                <div class="text-amber-300 text-sm">Sebep: ${esc(r.reason)} <span class="text-slate-400">(Bildiren: ${esc(r.reporter_name)})</span></div>
+                ${r.recent_chat ? `<div class="text-slate-300 text-sm bg-black/30 p-2 rounded break-words">${esc(r.recent_chat)}</div>` : ''}
+                <div><button type="button" class="btn btn-ghost act" data-act="find" data-name="${esc(r.reported_name)}" data-id="" data-uid="">🔍 Bu kişiyi bul</button></div>
+            </div>`).join('');
+        }
+        document.getElementById('reports-filter').addEventListener('input', renderReports);
+        document.getElementById('btn-refresh').addEventListener('click', fetchReports);
+
+        // ---------- İstatistik ----------
+        async function fetchSiteStats() {
+            try {
+                const { data, error } = await sb.rpc('admin_stats');
+                if (error || !data) return;
+                const v = data.visits_24h || 0, m = data.messages_24h || 0;
+                document.getElementById('stat-visits').textContent = v;
+                document.getElementById('stat-peak').textContent = data.peak_all_time || 0;
+                document.getElementById('stat-msgs').textContent = m;
+                document.getElementById('stat-avg').textContent = v ? (m / v).toFixed(1) : '0';
+                const rows = Object.entries(data.joins || {}).sort((x, y) => y[1] - x[1]);
+                document.getElementById('stat-top-theme').textContent = rows.length ? (THEME_NAMES[rows[0][0]] || rows[0][0]) : '-';
+                document.getElementById('theme-table').innerHTML = rows.length
+                    ? rows.map(([k, n]) => `<tr><td class="p-2">${esc(THEME_NAMES[k] || k)}</td><td class="p-2 text-right">${n}</td></tr>`).join('')
+                    : '<tr><td class="p-2 text-slate-500" colspan="2">Henüz veri yok</td></tr>';
+                document.getElementById('stats-updated').textContent = 'Son güncelleme: ' + new Date().toLocaleTimeString('tr-TR');
+            } catch (err) { console.error('İstatistik hatası:', err); }
+        }
+
+        // ---------- Giriş / Çıkış ----------
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email-input').value.trim();
+            const password = document.getElementById('pass-input').value;
+            const errEl = document.getElementById('login-error');
+            errEl.classList.add('hidden');
+            try {
+                const { error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) { errEl.classList.remove('hidden'); return; }
+                const { data } = await sb.auth.getSession();
+                if (data?.session?.user?.is_anonymous) throw new Error('anon');
+                showDashboard();
+            } catch (err) { errEl.classList.remove('hidden'); }
+        });
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            try { await sb.auth.signOut(); } finally { location.reload(); }
+        });
+
+        setInterval(() => {
+            if (document.getElementById('dashboard-view').classList.contains('hidden')) return;
+            fetchSiteStats(); fetchReports(); fetchSanctions();
+        }, 300000);
+        setInterval(() => { if (!document.getElementById('dashboard-view').classList.contains('hidden')) fetchSanctions(); }, 60000);
+        checkSession();
+    </script>
+<script>
+(function(){ const f=document.getElementById('sanctions-filter'), box=document.getElementById('sanctions-box'); if(!f||!box) return;
+ const norm=(t)=>String(t||'').toLocaleLowerCase('tr');
+ const apply=()=>{ const q=norm(f.value.trim()); [...box.children].forEach((el)=>{ el.style.display = (!q || norm(el.innerText).includes(q)) ? '' : 'none'; }); };
+ f.addEventListener('input', apply); new MutationObserver(apply).observe(box,{childList:true}); })();
+</script>
+<style>#search-results .badge{cursor:pointer}#search-results .badge.rep{text-decoration:underline}</style>
+<script>
+(function(){ const box=document.getElementById('search-results'); if(!box) return;
+ const E=(t)=>String(t==null?'':t).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const info=(card)=>{ const r=card.querySelector('[data-uid],[data-id]'); const n=card.querySelector('.font-semibold'); return { cid:r?r.dataset.id:'', uid:r?r.dataset.uid:'', name:r?r.dataset.name:(n?n.firstChild.textContent.trim():'') }; };
+ const deco=()=>{ box.querySelectorAll('.inner').forEach((card)=>{ if(card.dataset.deco) return; card.dataset.deco='1';
+   card.querySelectorAll('.badge').forEach((b)=>{ if(/şikâyet/.test(b.textContent)) { b.classList.add('rep'); b.title='Şikâyetleri göster'; } });
+   const banned=[...card.querySelectorAll('.badge')].some((b)=>/banlı/.test(b.textContent));
+   const btns=card.querySelector('.flex.flex-wrap'); if(banned && btns){ const u=document.createElement('button'); u.type='button'; u.className='btn btn-ghost unban-btn'; u.textContent='🔓 Banı kaldır'; btns.prepend(u); } }); };
+ new MutationObserver(deco).observe(box,{childList:true});
+ box.addEventListener('click', async (e)=>{
+  const card=e.target.closest('.inner'); if(!card) return; const t=info(card);
+  if(e.target.closest('.unban-btn')){ const b=e.target.closest('.unban-btn'); b.disabled=true; b.textContent='Kaldırılıyor...';
+    try{ const {data}=await sb.rpc('admin_list_sanctions'); const act=(data||[]).filter((x)=>x.active&&x.kind==='ban'&&((t.uid&&x.target_uid===t.uid)||(t.cid&&x.client_id===t.cid)||(!t.uid&&!t.cid&&x.target_name===t.name)));
+      for(const x of act){ const {error}=await sb.rpc('admin_revoke_sanction',{p_id:Number(x.id)}); if(error) throw error; }
+      b.textContent= act.length? '✅ Ban kaldırıldı' : 'Aktif ban bulunamadı'; card.querySelectorAll('.badge').forEach((x)=>{ if(/banlı/.test(x.textContent)) x.remove(); });
+      try{ fetchSanctions(); }catch(_){}
+    }catch(err){ b.textContent='Hata: '+(err.message||err); b.disabled=false; } return; }
+  const rb=e.target.closest('.badge.rep'); if(rb){ let p=card.querySelector('.rep-list'); if(p){ p.remove(); return; }
+    p=document.createElement('div'); p.className='rep-list w-full text-xs flex flex-col gap-1.5 mt-2'; p.textContent='Yükleniyor...'; card.appendChild(p); card.style.flexWrap='wrap';
+    try{ const q1=await sb.from('reports').select('id,created_at,reporter_name,reason,recent_chat').eq('reported_name',t.name).order('created_at',{ascending:false}).limit(20);
+      let rows=q1.data||[]; if(t.cid){ const q2=await sb.from('reports').select('id,created_at,reporter_name,reason,recent_chat').ilike('reason','%id:'+t.cid+'%').order('created_at',{ascending:false}).limit(20); (q2.data||[]).forEach((r)=>{ if(!rows.some((x)=>x.id===r.id)) rows.push(r); }); }
+      rows.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+      p.innerHTML= rows.length? rows.map((r)=>'<div class="rounded bg-slate-900/80 border border-slate-800 p-2"><div class="text-amber-300">'+E(new Date(r.created_at).toLocaleString('tr-TR'))+' · Bildiren: '+E(r.reporter_name)+'</div><div class="text-slate-200">'+E(String(r.reason||'').split(' · id:')[0])+'</div>'+(r.recent_chat?'<div class="text-slate-400 mt-1">💬 '+E(r.recent_chat)+'</div>':'')+'</div>').join('') : '<span class="text-slate-500">Şikâyet kaydı bulunamadı.</span>';
+    }catch(err){ p.textContent='Yüklenemedi: '+(err.message||err); } }
+ });
+})();
+</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style id="oturika-admin">
+@font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 400;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+@font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 500;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+@font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 600;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+@font-face {
+            font-family: "Fredoka TR";
+            src: url("data:font/woff;base64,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") format("woff");
+            font-weight: 700;
+            font-style: normal;
+            unicode-range: U+11E-11F, U+130, U+15E-15F;
+        }
+    * { font-family: 'Fredoka TR', 'Fredoka', system-ui, sans-serif !important; }
+    body { background-color: #14161f !important; color: #f5efe4 !important; }
+    .card { background: #1d2030 !important; border: 1px solid #2a2f45 !important; border-radius: 18px !important; }
+    .inner { background: #171a26 !important; border: 1px solid #2a2f45 !important; border-radius: 14px !important; }
+    .btn { border-radius: 999px !important; padding: 7px 13px !important; }
+    .btn-primary, #btn-broadcast, #login-form button[type=submit] { background: #f26b3a !important; color: #14161f !important; border-color: #f26b3a !important; font-weight: 700 !important; }
+    .btn-primary:hover, #btn-broadcast:hover, #login-form button[type=submit]:hover { background: #ff7d4d !important; }
+    .btn-ghost { background: #171a26 !important; color: #f5efe4 !important; border-color: #2f3550 !important; }
+    input, textarea, select { background: #171a26 !important; border: 1px solid #2f3550 !important; border-radius: 12px !important; color: #f5efe4 !important; }
+    input:focus, textarea:focus { border-color: #f26b3a !important; outline: none !important; box-shadow: none !important; }
+    input[type=checkbox] { border-radius: 4px !important; accent-color: #f26b3a; }
+    .tab { border: 1px solid transparent !important; border-radius: 999px !important; padding: 7px 14px !important; margin: 8px 0 !important; color: #cbd5e1 !important; background: transparent !important; font-weight: 600 !important; white-space: nowrap; }
+    .tab:hover { background: #262a3f !important; }
+    .tab.active { background: #f26b3a !important; color: #14161f !important; }
+    .chip { border-radius: 999px !important; }
+    .chip.on, .chip.active { background: #f26b3a !important; color: #14161f !important; border-color: #f26b3a !important; }
+    .oa-brand { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 600; color: #f5efe4 !important; letter-spacing: .2px; line-height: 1; }
+    .oa-tag { font-size: 12px; font-weight: 700; background: #f26b3a; color: #14161f; border-radius: 999px; padding: 4px 10px; margin-left: 2px; }
+    .tab[data-tab=decor] { display: none !important; }
+    #mod-action-status:empty { display: none; }
+    .oa-click { cursor: pointer; }
+    .oa-click:hover { border-color: #f26b3a !important; }
+    .oa-h { font-size: 14px; font-weight: 600; color: #f5efe4; margin: 4px 0 2px; }
+    .oa-tools { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+    .oa-tools.hidden { display: none; }
+    .oa-tools .card { background: transparent !important; border: 0 !important; padding: 0 !important; }
+    #stat-online, #stat-mutes, #stat-bans, #stat-reports { font-size: 30px !important; }
+</style>
+<script>
+    (function initOturikaAdmin() {
+        const $ = (id) => document.getElementById(id);
+        try { document.title = 'oturika admin'; } catch (e) {}
+        try { const m = $('stat-mutes').parentElement; const g = m.parentElement; m.style.display = 'none'; g.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))'; } catch (e) {}
+        try { [['stat-online', 'live'], ['stat-bans', 'sanctions'], ['stat-reports', 'reports']].forEach((x) => { const c = $(x[0]).parentElement; c.classList.add('oa-click'); c.addEventListener('click', () => { const t = document.querySelector('.tab[data-tab=' + x[1] + ']'); if (t) t.click(); }); }); } catch (e) {}
+        try {
+            const h1 = document.querySelector('h1');
+            const sub = h1.nextElementSibling;
+            h1.className = 'oa-brand';
+            h1.innerHTML = '<svg viewBox="0 0 92 80" width="34" height="30" aria-hidden="true"><rect x="2" y="4" width="54" height="40" rx="20" fill="#f5efe4"/><path d="M14 40l-6 14 18-10z" fill="#f5efe4"/><rect x="36" y="28" width="54" height="40" rx="20" fill="#f26b3a"/><path d="M78 64l6 14-18-10z" fill="#f26b3a"/><path d="M63 35c3 5 8 7 8 14a8 8 0 0 1-16 0c0-4 2-6 4-8 1 2 2 4 4 4 0-4-1-6 0-10z" fill="#14161f"/></svg><span>oturika</span><span class="oa-tag">admin</span>';
+            if (sub) sub.textContent = 'moderasyon ve yönetim';
+        } catch (e) {}
+        try {
+            const tabs = document.querySelector('.tab').parentElement;
+            const anyPanel = document.querySelector('.tab-panel');
+            const bc = $('broadcast-input').closest('.card');
+            const bw = $('bw-input').closest('.card');
+            const tb = document.createElement('button');
+            tb.type = 'button'; tb.className = 'tab'; tb.dataset.tab = 'tools'; tb.textContent = '🛠️ Araçlar';
+            tabs.appendChild(tb);
+            const pn = document.createElement('div');
+            pn.className = 'tab-panel oa-tools hidden'; pn.dataset.panel = 'tools';
+            anyPanel.parentElement.appendChild(pn);
+            const mk = (t) => { const h = document.createElement('h3'); h.className = 'oa-h'; h.textContent = t; return h; };
+            pn.append(mk('📢 Herkese duyuru'), bc, bw);
+            tb.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tb));
+                document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p !== pn));
+            });
+        } catch (e) {}
+    })();
+</script>
+</body>
+</html>
