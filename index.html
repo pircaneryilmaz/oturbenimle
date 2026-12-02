@@ -23,6 +23,10 @@
     <meta name="twitter:site" content="@yokyeredelirme">
     <meta name="twitter:image" content="https://www.oturika.com/og2.webp">
     <meta name="theme-color" content="#0d1118">
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://rt.oturika.com" crossorigin>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,7 +34,11 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+      // supabase-js (218 KB) yalnızca eski altyapıya dönülmüşse (?api=0) yüklenir; normalde gerekmez.
+      (function () { var on = true; try { var q = new URLSearchParams(location.search).get('api'); var v = q === '0' || q === '1' ? q : localStorage.getItem('ob_api'); if (v === '0') on = false; } catch (e) {}
+        if (!on) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>'); })();
+    </script>
 
     <style>
         @font-face {
@@ -642,6 +650,7 @@ twq('config','rkuxo');
             <div class="flex flex-col gap-1.5">
                 <span class="text-xs font-medium text-slate-300">Ortam Atmosferi</span>
                 <div id="theme-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                <button type="button" id="dj-hour" class="w-full text-left bg-fuchsia-950/50 border border-fuchsia-700/60 rounded px-2.5 py-1.5 text-[11px] text-fuchsia-100"></button>
             </div>
 
             <div class="flex flex-col gap-1 bg-slate-900/70 border border-slate-800 rounded p-2.5">
@@ -5062,7 +5071,36 @@ twq('config','rkuxo');
                 grid.appendChild(card);
             });
             try { updateEmptyHint(); } catch (e) {}
+            try { updateDjHour(); } catch (e) {}
         }
+
+        // ---- DJ saati: her akşam 22:00–23:00 (Türkiye saati) Gece Kulübünde buluşma. Lobide tek satır + odalarda 5 dk önce haber ----
+        const DJ_START = 22, DJ_END = 23;
+        const trNow = () => { const d = new Date(Date.now() + 3 * 3600 * 1000); return { h: d.getUTCHours(), m: d.getUTCMinutes(), day: d.toISOString().slice(0, 10) }; };
+        function updateDjHour() {
+            const el = document.getElementById('dj-hour'); if (!el) return;
+            const t = trNow(), n = themeCount('club');
+            if (t.h >= DJ_START && t.h < DJ_END) el.textContent = `🎧 DJ saati başladı! Gece Kulübünde ${n > 0 ? n + ' kişi var, ' : ''}sıradaki şarkıyı sen seç →`;
+            else if (t.h < DJ_START) el.textContent = `🎧 Bu akşam 22:00'de Gece Kulübünde DJ saati: şarkıları oylayarak sen seçersin.`;
+            else el.textContent = `🎧 DJ saati her akşam 22:00'de Gece Kulübünde. Yarın yine gel.`;
+        }
+        document.getElementById('dj-hour').addEventListener('click', () => {
+            const card = [...document.querySelectorAll('#theme-grid > button')].find((c) => c.textContent.includes(THEMES.club.name));
+            if (card) card.click();
+        });
+        let djNotified = '';
+        setInterval(() => {
+            try {
+                const t = trNow();
+                const inRoomNow = document.getElementById('lobby-modal').classList.contains('hidden') && (openWorldChannel || roomChannel);
+                if (!inRoomNow) return;
+                const key = t.day + (t.h === DJ_START - 1 && t.m >= 55 ? ':once' : t.h === DJ_START && t.m < 5 ? ':basladi' : '');
+                if (!key.includes(':') || djNotified === key) return;
+                djNotified = key;
+                if (state.theme === 'club') { if (key.endsWith(':basladi')) appendChatMessage('', '🎧 DJ saati başladı! Sıradaki şarkıyı "Oyla" düğmesinden seç.', false, true); return; }
+                appendChatMessage('', key.endsWith(':once') ? '🎧 5 dakika sonra Gece Kulübünde DJ saati başlıyor. Lobiye dönüp kulübe geçebilirsin.' : '🎧 Gece Kulübünde DJ saati başladı. Lobiye dönüp kulübe geçebilirsin.', false, true);
+            } catch (e) {}
+        }, 20000);
 
         // ---- Boş oda uyarısı: seçilen ortam boşken kalabalık ortamı öner (lobide ve odanın içinde) ----
         const THEME_AT = { campfire: '🔥 Kamp Ateşinde', club: '🪩 Gece Kulübünde', beach: '🌊 Sahilde', cafe: '☕ Kafede' };
