@@ -3,19 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>oturika — gel otur.</title>
-    <meta name="description" content="Kayıt yok, şifre yok. Takma adını seç; kafede, sahilde, kamp ateşinde ya da gece kulübünde gerçek biriyle 3D masaya otur ve sohbet et.">
+    <title>oturika — gel, otur.</title>
+    <meta name="description" content="Kayıt yok, şifre yok, uygulama yok. Takma adını seç; kafede, sahilde, kamp ateşinde ya da gece kulübünde gerçek biriyle 3D masaya otur, anonim sohbet et.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://www.oturika.com/">
     <meta property="og:site_name" content="oturika">
     <meta property="og:image" content="https://www.oturika.com/og2.webp">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"oturika","url":"https://www.oturika.com/","description":"Kayıt ve şifre gerektirmeyen, takma adla girilen 3D sohbet sitesi. Kafe, sahil, kamp ateşi ve gece kulübü odalarında masaya oturup gerçek kişilerle anonim sohbet edilir.","applicationCategory":"SocialNetworkingApplication","operatingSystem":"Web","browserRequirements":"JavaScript gerekir","inLanguage":"tr","image":"https://www.oturika.com/og2.webp","offers":{"@type":"Offer","price":"0","priceCurrency":"TRY"}}</script>
     <link rel="canonical" href="https://www.oturika.com/">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <meta property="og:title" content="oturika — gel otur.">
+    <meta property="og:title" content="oturika — gel, otur.">
     <meta property="og:description" content="Kayıt yok, şifre yok. Takma adını seç, gerçek biriyle 3D masaya otur ve sohbet et.">
     <meta property="og:locale" content="tr_TR">
     <meta name="twitter:card" content="summary_large_image">
@@ -370,6 +371,13 @@ twq('config','rkuxo');
 <style>#btn-report-partner{display:none!important}#top-hud>div:first-child{display:none!important}#top-hud{justify-content:flex-end!important}</style>
 </head>
 <body>
+<noscript>
+<div style="max-width:640px;margin:40px auto;padding:0 20px;color:#f5efe4;font-family:sans-serif;line-height:1.6">
+<h1>oturika — kayıtsız, anonim 3D sohbet</h1>
+<p>oturika'da kayıt, şifre ya da uygulama yok. Bir takma ad ve karakter seçersin; kafede, sahilde, kamp ateşinde ya da gece kulübünde bir masaya oturur, o an orada olan gerçek biriyle yazışırsın.</p>
+<p>Site tarayıcıda çalışır ve ücretsizdir. Girmek için JavaScript'in açık olması gerekir.</p>
+</div>
+</noscript>
 
     <div id="canvas-container"></div>
     <div id="label-container"></div>
@@ -589,7 +597,7 @@ twq('config','rkuxo');
                 <div>
                     <div class="flex items-center gap-2 mb-1.5">
                         <svg viewBox="0 0 92 80" style="height:34px;width:auto" aria-hidden="true"><rect x="2" y="4" width="54" height="40" rx="20" fill="#f5efe4"/><path d="M14 40l-6 14 18-10z" fill="#f5efe4"/><rect x="36" y="28" width="54" height="40" rx="20" fill="#f26b3a"/><path d="M78 64l6 14-18-10z" fill="#f26b3a"/><path d="M63 35c3 5 8 7 8 14a8 8 0 0 1-16 0c0-4 2-6 4-8 1 2 2 4 4 4 0-4-1-6 0-10z" fill="#14161f"/></svg>
-                        <h2 class="brand-logo text-2xl sm:text-3xl" style="color:#f5efe4;line-height:1">oturika</h2>
+                        <h1 class="brand-logo text-2xl sm:text-3xl" style="color:#f5efe4;line-height:1;margin:0">oturika</h1>
                     </div>
                     <p class="text-xs sm:text-sm text-slate-300">Adını, karakterini seç; gel otur.</p>
                 </div>
@@ -650,7 +658,7 @@ twq('config','rkuxo');
                 <button type="button" id="btn-auto-match" class="pixel-btn w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold pixel-title text-xs sm:text-sm tracking-wide">
                     🔥 Kamp Ateşine Katıl
                 </button>
-                <p class="text-[11px] text-slate-400 text-center">🔒 Sohbetler kaydedilmez; çıkış yaptığınızda oturumunuz silinir. Yalnızca şikâyet edilen sohbetlerin son mesajları inceleme için saklanır.</p>
+                <p class="text-[11px] text-slate-400 text-center">🔒 Sohbetler kaydedilmez; çıkış yaptığınızda oturumunuz silinir. Son mesajlar şikâyet olursa incelenebilsin diye en çok 15 dakika tutulur; yalnızca şikâyet edilenler saklanır.</p>
             </div>
 
             <div id="matching-overlay" class="hidden bg-slate-900/95 border border-emerald-700/60 rounded p-3 text-center flex flex-col items-center gap-2">
@@ -741,7 +749,7 @@ twq('config','rkuxo');
             <div class="text-xs text-slate-300 space-y-2 max-h-64 overflow-y-auto custom-scroll leading-relaxed pr-1">
                 <p><strong>1. Veri Sorumlusu ve Amaç:</strong> <em>oturika</em> platformu, kullanıcıların kayıt veya şifre gerektirmeden anlık 3D sanal ortamlarda sohbet etmesini sağlar.</p>
                 <p><strong>2. İşlenen Veriler:</strong> Oturum süresince yalnızca belirlediğiniz takma ad (nickname), seçtiğiniz karakter cinsiyeti ve anlık sohbet mesajlarınız tarayıcı belleğinde geçici olarak işlenir. Eşleşme sırasında takma adınız ve karakter seçiminiz, eşleşme bitene kadar geçici olarak sunucuda tutulur. Site kullanımına dair isimsiz toplam sayılar (ziyaret, mesaj adedi gibi) istatistik amacıyla tutulur. Gerçek kimlik bilgisi, e-posta veya konum verisi toplanmaz.</p>
-                <p><strong>3. Gizlilik ve Saklama Süresi:</strong> Sohbet geçmişi ve oturum bilgileri kalıcı veritabanlarında tutulmaz; sayfayı kapattığınızda veya yeni eşleşme başlattığınızda oturum verileri temizlenir. <strong>İstisna:</strong> Bir kullanıcı "Bildir" butonunu kullanırsa, iki tarafın takma adı, şikâyet sebebi ve o masadaki son sohbet mesajları moderasyon incelemesi için saklanır ve yalnızca site yöneticisi tarafından görülebilir.</p>
+                <p><strong>3. Gizlilik ve Saklama Süresi:</strong> Sohbet geçmişi ve oturum bilgileri kalıcı veritabanlarında tutulmaz; sayfayı kapattığınızda veya yeni eşleşme başlattığınızda oturum verileri temizlenir. Her kullanıcının son birkaç mesajı, şikâyet olması halinde incelenebilmesi için sunucuda geçici olarak (odadan çıkıştan sonra en çok 15 dakika) tutulur ve şikâyet yoksa kendiliğinden silinir. <strong>İstisna:</strong> Bir kullanıcı "Bildir" butonunu kullanırsa, iki tarafın takma adı, şikâyet sebebi ve o odadaki son sohbet mesajları moderasyon incelemesi için saklanır; bu mesajlar kural ihlali olup olmadığını belirlemek için otomatik bir sistem (yapay zekâ) tarafından da değerlendirilir ve yalnızca site yöneticisi tarafından görülebilir.</p>
                 <p><strong>5. Reklam Ölçümü:</strong> Reklamlarımızın etkisini ölçmek için X (Twitter) piksel kodu kullanılır. Bu kod sayfa ziyaretini ve hangi reklamdan geldiğinizi X'e iletir; takma adınız ve mesajlarınız paylaşılmaz. Reklam engelleyici ile bu kodu kapatabilirsiniz.</p>
                 <p><strong>4. Topluluk Kuralları:</strong> Karşılıklı saygı çerçevesinde iletişim kurulması esastır; hakaret, taciz veya spam içeren mesajlar sistem tarafından engellenir.</p>
             </div>
@@ -1077,12 +1085,14 @@ twq('config','rkuxo');
             try {
                 window.__cfrt = installCfRealtime(sbClient, {
                     url: CF_RT_URL, clientId: CLIENT_ID, fallbackTries: sbClient.__cf ? 1e9 : 3,
-                    // Jeton yalnızca e-postayla giriş yapmış (yönetici) oturumda ve yalnızca yönetici kanalı için gönderilir.
+                    // Yönetici kanalında yalnızca yönetici jetonu gönderilir. Sohbet odalarında ziyaretçinin kendi
+                    // kimlik jetonu gönderilir: sunucu ban ve susturmayı bu kimliğe göre kendisi uygular.
                     getToken: async (name) => {
-                        if (name !== 'private_oturbenimle_mod') return null;
                         const { data } = await sbClient.auth.getSession();
                         const s = data && data.session;
-                        return (s && s.user && !s.user.is_anonymous && s.user.email) ? s.access_token : null;
+                        if (name === 'private_oturbenimle_mod') return (s && s.user && !s.user.is_anonymous && s.user.email) ? s.access_token : null;
+                        if (!sbClient.__cf || /queue|lobby|presence/i.test(name)) return null;
+                        return s && s.access_token ? s.access_token : null;
                     },
                     onFallback: (n) => { try { console.warn('[cf-rt] Cloudflare yok, Supabase kullanılıyor:', n); } catch (e) {} },
                 });
@@ -1102,7 +1112,7 @@ twq('config','rkuxo');
         // ---- Küfür filtresi (v2): kelime bazlı eşleşme, "sıkıldım", "oynayarak", "boks" gibi masum kelimeleri engellemez ----
         const PF_COLLAPSE = (w) => w.replace(/(.)\1+/g, '$1');
         // Kelimenin içinde geçmesi bile yeterli olan, masum anlamı olmayan uzun kökler
-        const PF_STRONG = ['vajina','penis','yarrak','yarrag','sexting','cinsel','sex','amcik',
+        const PF_STRONG = ['vajina','penis','sexting','cinsel','sex','amcik',
             'orospu','orspu','pezevenk','siktir','ziktir','amcik','kahpe','fahise','surtuk','kaltak',
             'gavat','yavsak','gotveren','götveren','aminakoy','aminoglu','sikerim','sikeyim','sikecem','sikicem',
             // Hakaretler: kelimenin içinde geçse bile yakalanır ("salaksın", "aptallar", "salaksınsahil")
@@ -1110,16 +1120,28 @@ twq('config','rkuxo');
             // Cinsel içerik ve türetilmiş birleşik küfürler ("pornobagimlisi", "amsiken", "gotsiken", "sexting")
             'porn','sex','amsik','gotsik','amcig','amcuk','pezeveng',
             // Ek argo/hakaret ve İngilizce küfürler
-            'dalyarak','dalyarrak','dallama','hassiktir','hasiktir','kancik','kerhane','kevase',
+            'dalyarak','dallama','hassiktir','hasiktir','kancik','kerhane','kevase',
             'fuck','bitch','cunt','motherfucker','nigger','nigga','whore','asshole','dickhead',
             // Bölücü / terör içerikli
             'kurdistan','pkk','ocalan','biji','hdpkk'].map(PF_COLLAPSE);
         // Tek başına kelime olarak yasak olanlar ("tamam", "akşam", "seksen" gibi masum kelimeler etkilenmez)
         const PF_EXACT_EXTRA = ['am','ami','amı','amın','amina','amına','amini','amını','amda','amdan','amlar',
             'seks','seksi','seksler','sexy','sg','sktr','skm','skrm','skrim','skiym','siktr','skym',
-            'dick','shit','slut','cock','pussy','fck','fk','fucking','wtf','apo','abaza','abazan'].map(PF_COLLAPSE);
+            'dick','shit','slut','cock','pussy','fck','fk','fucking','wtf','apo','abaza','abazan',
+            // v3: ASCII ve kısaltılmış yazımlar, aileye küfür kökleri, cinsel teklif
+            'got','gotu','gotun','gotune','gotunu','gotlek','gotos','sikik','sktir','sktirgit','siktirgit',
+            'anani','ananin','bacini','avradini','nude','nudes','azdim','azdirdin','azginim'].map(PF_COLLAPSE);
         // Mod panelinden eklenen yasaklı kelimeler (5 dakikada bir yenilenir)
-        let PF_DYNAMIC = [];
+        let PF_DYNAMIC = [], PF_DYNAMIC_RAW = [];
+        // Harf birleştirmeden sadeleştirme ("yarra" → "yarra"); kelimeler boşlukla ayrılır
+        function pfNormRaw(w) {
+            return String(w || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c')
+                .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, ' ').trim();
+        }
+        function pfSetDynamic(list) {
+            const keep = (list || []).map((w) => [pfNorm(w), pfNormRaw(w).replace(/ /g, '')]).filter((x) => x[0].length >= 2);
+            PF_DYNAMIC = keep.map((x) => x[0]); PF_DYNAMIC_RAW = keep.map((x) => x[1]);
+        }
         function pfNorm(w) {
             return PF_COLLAPSE(String(w || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c')
                 .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/[^a-z0-9]/g, ''));
@@ -1275,24 +1297,56 @@ twq('config','rkuxo');
             if (/[0-9]/.test(String(text || '')) && containsProfanityCore(pfNumWords(text), allowExceptions)) return true;
             return containsProfanityCore(text, allowExceptions);
         }
+        // İngilizce "i am", "i got" masumdur
+        const PF_EN_SAFE = new Set(['am', 'got']);
+        const pfEnSafe = (toks, i) => PF_EN_SAFE.has(toks[i]) && i > 0 && ['i', 'we', 'you', 'they'].includes(toks[i - 1]);
+        // Çift r ile yazılan "yarrak" her yerde yasak ("oynayarak", "ağlayarak" gibi ekler etkilenmez)
+        function pfRawCheck(text) {
+            const t = String(text || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/[^a-zçıöşü0-9]/g, '');
+            return /yarr+a[kg]/.test(t) || /y4rr+4[kg]/.test(t);
+        }
+        // Cinsel teklif kalıpları (kelime dizisi olarak)
+        function pfPhraseCheck(toks) {
+            for (let i = 0; i < toks.length; i++) {
+                const w = toks[i], n1 = toks[i + 1] || '', n2 = toks[i + 2] || '';
+                if (w.startsWith('sevis')) return true;                                   // sevişelim, sevişmek...
+                if (w === 'ciplak' && /^(foto|resim|video|at|gonder|poz)/.test(n1 + ' ') ) return true;
+                if (w === 'ciplak' && /^(foto|resim|video)/.test(n2)) return true;
+                if ((w === '31' || w === 'otuzbir') && n1.startsWith('cek')) return true;
+            }
+            return false;
+        }
         function containsProfanityCore(text, allowExceptions = true) {
             if (pfSikCheck(text)) return true;
             if (pfSikInside(text)) return true;
+            if (pfRawCheck(text)) return true;
             const strictTokens = pfTokens(text, true);   // ı ve ö korunur
             const looseTokens = pfTokens(text, false);   // ı->i, ö->o
-            for (const w of strictTokens) {
+            if (pfPhraseCheck(String(text || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean))) return true;
+            for (let i = 0; i < strictTokens.length; i++) {
+                const w = strictTokens[i];
                 if (allowExceptions && ALLOWED_SLANG.has(w)) continue;
+                if (pfEnSafe(strictTokens, i)) continue;
                 if (PF_EXACT_STRICT.includes(w) || PF_EXACT_EXTRA.includes(w)) return true;
             }
             for (let i = 0; i < looseTokens.length - 1; i++) {
                 if (looseTokens[i] === 'amina' && looseTokens[i + 1].startsWith('ko')) return true;
             }
+            // Panelden eklenen kelimeler: kelime olarak eşleşir (4+ harfliler kelime başında da).
+            // Çift harfle eklenenler ("yarra") yalnızca o yazımla eşleşir; yoksa "yara", "oynayarak" gibi kelimeleri de engellerdi.
             if (PF_DYNAMIC.length) {
-                const compact = looseTokens.join('');
-                if (PF_DYNAMIC.some((b) => b && (compact.includes(b) || looseTokens.includes(b)))) return true;
+                const rawToks = pfNormRaw(text).split(' ').filter(Boolean);
+                for (let k = 0; k < PF_DYNAMIC.length; k++) {
+                    const b = PF_DYNAMIC[k], r = PF_DYNAMIC_RAW[k] || b;
+                    if (!b) continue;
+                    if (r !== b) { if (rawToks.some((t) => t.startsWith(r))) return true; continue; }
+                    if (looseTokens.some((t) => t === b || (b.length >= 4 && t.startsWith(b)))) return true;
+                }
             }
-            for (const w of looseTokens) {
+            for (let i = 0; i < looseTokens.length; i++) {
+                const w = looseTokens[i];
                 if (allowExceptions && ALLOWED_SLANG.has(w)) continue;
+                if (pfEnSafe(looseTokens, i)) continue;
                 for (const bad of PF_STRONG) if (w.includes(PF_COLLAPSE(bad.replace(/ö/g, 'o')))) return true;
                 if (PF_EXACT_EXTRA.includes(w)) return true;
                 for (const p of PF_PREFIX) {
@@ -3755,7 +3809,8 @@ twq('config','rkuxo');
                         reporter_name: state.playerName,
                         reported_name: target.name,
                         reason: `${reason} · ${state.theme || ''} oda ${state.roomShard || '-'} · id:${target.id}`,
-                        recent_chat: msgs
+                        recent_chat: msgs,
+                        ...reportExtra(openWorldChannel || roomChannel, target.id)
                     });
                 } catch (e) { console.warn('Bildirim gönderilemedi', e); }
                 try {
@@ -3789,7 +3844,7 @@ twq('config','rkuxo');
             if (!sbClient) return;
             try {
                 const { data } = await sbClient.rpc('get_banned_words');
-                if (Array.isArray(data)) { PF_DYNAMIC = data.map(pfNorm).filter((w) => w.length >= 2); try { nickCache.clear(); } catch (e) {} }
+                if (Array.isArray(data)) { pfSetDynamic(data); try { nickCache.clear(); } catch (e) {} }
             } catch (e) {}
         }
         setTimeout(loadBannedWords, 1500);
@@ -4872,6 +4927,17 @@ twq('config','rkuxo');
                 .subscribe();
         }
 
+        // Şikâyete oda adı ve hedef kimliği eklenir; sunucu sohbeti kendi kaydından okur (yalnızca yeni altyapıda)
+        function reportExtra(ch, targetId) {
+            try {
+                if (!sbClient || !sbClient.__cf) return {};
+                const room = ch && ch.topic ? String(ch.topic).replace(/^realtime:/, '') : null;
+                const out = {};
+                if (room) out.room = room;
+                if (targetId) out.target_id = String(targetId);
+                return out;
+            } catch (e) { return {}; }
+        }
         async function submitUserReport() {
             const partnerIdx = state.mySeatIndex === 0 ? 1 : 0;
             const partner = state.seats[partnerIdx];
@@ -4884,7 +4950,8 @@ twq('config','rkuxo');
                         reporter_name: state.playerName,
                         reported_name: partner.name,
                         reason: note ? `${reason} (${note})` : reason,
-                        recent_chat: state.recentMessages.join(' | ')
+                        recent_chat: state.recentMessages.join(' | '),
+                        ...reportExtra(roomChannel, partner.id || partner.senderId)
                     });
                 } catch (err) {
                     console.warn('Bildirim gönderilemedi:', err);
