@@ -797,6 +797,193 @@ twq('config','rkuxo');
             try { sessionStorage.setItem('ob_cid', n); } catch (e) {}
             return n;
         })();
+
+        /* ==== Cloudflare realtime (deneme) — varsayılan KAPALI ====
+           Açmak: adrese ?cf=1 ekle (bu tarayıcıda hatırlanır). Kapatmak: ?cf=0.
+           Herkese açmak (canlı geçiş günü): CF_RT_DEFAULT = true yap.
+           Cloudflare'e ulaşılamazsa kanallar otomatik Supabase'e döner. */
+        // oturika — Cloudflare realtime uyarlama katmanı (istemci) · v2 (2 Aralık 03:00)
+        // Sitedeki sbClient.channel(...).on(...).subscribe(...), .send, .track, .untrack, .presenceState,
+        // sbClient.removeChannel ve sbClient.removeAllChannels çağrılarını Cloudflare'deki odaya yönlendirir.
+        // Veritabanı çağrıları (rpc, from, auth) Supabase'de kalır.
+        //
+        // GERİ DÖNÜŞ (Supabase'e düşme):
+        //  - Bir kanal ilk bağlantıyı FALLBACK_TRIES denemede kuramazsa o kanal sessizce gerçek
+        //    Supabase kanalına aktarılır (aynı ad, aynı ayar, aynı dinleyiciler) ve bu sekmede
+        //    bundan sonra açılan bütün kanallar doğrudan Supabase'e gider.
+        //  - Katman hiç kurulmazsa (bayrak kapalı) site tamamen eskisi gibi çalışır.
+        function installCfRealtime(sbClient, opts) {
+            const WS_URL = opts.url;
+            const CLIENT_ID = opts.clientId;
+            const getToken = opts.getToken || null;          // (kanalAdı) => Supabase jetonu ya da null (yalnızca yöneticiler için)
+            const FALLBACK_TRIES = opts.fallbackTries || 3;  // ilk bağlantıda kaç başarısız denemeden sonra Supabase'e düşülsün
+            const onFallback = opts.onFallback || null;
+            const live = new Set();
+            const origChannel = sbClient.channel.bind(sbClient);
+            const origRemove = sbClient.removeChannel.bind(sbClient);
+            const origRemoveAll = sbClient.removeAllChannels ? sbClient.removeAllChannels.bind(sbClient) : null;
+            let fellBack = false;   // bu sekmede Cloudflare'e ulaşılamadıysa true
+
+            function makeChannel(name, chOpts) {
+                const ch = {
+                    topic: 'realtime:' + name,
+                    state: 'closed',
+                    _name: name, _opts: chOpts, _ws: null, _on: [], _cb: null, _pres: {}, _meta: null,
+                    _closed: false, _tries: 0, _queue: [], _ping: null, _subscribedOnce: false, _sb: null,
+                    _cf: true,
+                };
+                const emit = (kind, event, arg) => {
+                    ch._on.forEach((h) => { if (h.kind === kind && (h.event === event || h.event === '*')) { try { h.fn(arg); } catch (e) {} } });
+                };
+                const raw = (obj) => {
+                    const s = JSON.stringify(obj);
+                    if (ch._ws && ch._ws.readyState === 1) { try { ch._ws.send(s); return true; } catch (e) {} }
+                    if (ch._queue.length < 30) ch._queue.push(s);
+                    return false;
+                };
+                // Cloudflare'e ulaşılamadı: aynı kanalı Supabase'de aç, dinleyicileri ve presence'ı taşı.
+                const toSupabase = () => {
+                    if (ch._sb || ch._closed) return;
+                    if (!fellBack) { fellBack = true; try { onFallback && onFallback(name); } catch (e) {} }
+                    clearInterval(ch._ping);
+                    try { if (ch._ws) ch._ws.close(1000); } catch (e) {}
+                    ch._ws = null;
+                    const sb = ch._opts !== undefined ? origChannel(name, ch._opts) : origChannel(name);
+                    ch._sb = sb;
+                    ch._on.forEach((h) => { try { sb.on(h.kind, { event: h.event }, h.fn); } catch (e) {} });
+                    sb.subscribe((status) => {
+                        ch.state = sb.state;
+                        if (status === 'SUBSCRIBED' && ch._meta) { try { sb.track(ch._meta); } catch (e) {} }
+                        if (ch._cb) { try { ch._cb(status); } catch (e) {} }
+                    });
+                };
+                const connect = async () => {
+                    if (ch._closed || ch._sb) return;
+                    let url = WS_URL + '?room=' + encodeURIComponent(name) + '&id=' + encodeURIComponent(CLIENT_ID);
+                    if (getToken) { try { const t = await getToken(name); if (t) url += '&token=' + encodeURIComponent(t); } catch (e) {} }
+                    let ws;
+                    try { ws = new WebSocket(url); } catch (e) { return retry(); }
+                    ch._ws = ws; ch.state = 'joining';
+                    ws.onopen = () => {
+                        if (ch._ws !== ws) return;
+                        ch._tries = 0; ch.state = 'joined';
+                        clearInterval(ch._ping);
+                        ch._ping = setInterval(() => { try { if (ws.readyState === 1) ws.send('ping'); } catch (e) {} }, 25000);
+                        if (ch._meta) raw({ t: 'track', p: ch._meta });           // yeniden bağlanınca presence'ı geri yükle
+                        const q = ch._queue; ch._queue = [];
+                        q.forEach((s) => { try { ws.send(s); } catch (e) {} });
+                        // Supabase gibi: her (yeniden) bağlantıda SUBSCRIBED bildirilir; site selamını ve presence'ı tazeler.
+                        ch._subscribedOnce = true; if (ch._cb) { try { ch._cb('SUBSCRIBED'); } catch (e) {} }
+                    };
+                    ws.onmessage = (ev) => {
+                        if (ev.data === 'pong') return;
+                        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+                        if (!m) return;
+                        if (m.t === 'b') emit('broadcast', m.e, { event: m.e, payload: m.p, type: 'broadcast' });
+                        else if (m.t === 'sync') { ch._pres = m.s || {}; emit('presence', 'sync', {}); }
+                    };
+                    ws.onclose = () => { clearInterval(ch._ping); if (ch._ws === ws) { ch._ws = null; ch.state = 'closed'; retry(); } };
+                    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+                };
+                const retry = () => {
+                    if (ch._closed || ch._sb) return;
+                    ch._tries++;
+                    // Hiç bağlanamadıysak Supabase'e düş (kullanıcı beklemesin).
+                    if (!ch._subscribedOnce && ch._tries >= FALLBACK_TRIES) return toSupabase();
+                    const delay = Math.min(15000, 600 * Math.pow(2, ch._tries - 1)) + Math.random() * 300;
+                    setTimeout(connect, delay);
+                };
+
+                ch.on = (kind, filter, fn) => {
+                    const h = { kind, event: (filter && filter.event) || '*', fn };
+                    ch._on.push(h);
+                    if (ch._sb) { try { ch._sb.on(kind, filter, fn); } catch (e) {} }
+                    return ch;
+                };
+                ch.subscribe = (cb) => { ch._cb = cb || null; if (fellBack) toSupabase(); else connect(); return ch; };
+                ch.send = (msg) => {
+                    if (ch._sb) return ch._sb.send(msg);
+                    if (!msg || msg.type !== 'broadcast') return Promise.resolve('error');
+                    return Promise.resolve(raw({ t: 'b', e: msg.event, p: msg.payload }) ? 'ok' : 'queued');
+                };
+                ch.track = (meta) => {
+                    ch._meta = meta || {};
+                    if (ch._sb) return ch._sb.track(ch._meta);
+                    raw({ t: 'track', p: ch._meta }); return Promise.resolve('ok');
+                };
+                ch.untrack = () => {
+                    ch._meta = null;
+                    if (ch._sb) return ch._sb.untrack();
+                    raw({ t: 'untrack' }); return Promise.resolve('ok');
+                };
+                ch.presenceState = () => {
+                    if (ch._sb) return ch._sb.presenceState();
+                    // Supabase biçimi: { anahtar: [ {..meta} ] }
+                    const out = {};
+                    Object.keys(ch._pres).forEach((k) => { out[k] = (ch._pres[k] || []).map((m) => Object.assign({}, m)); });
+                    return out;
+                };
+                ch.unsubscribe = () => {
+                    ch._closed = true; clearInterval(ch._ping);
+                    live.delete(ch);
+                    if (ch._sb) { const sb = ch._sb; return origRemove(sb); }
+                    try { if (ch._ws) ch._ws.close(1000); } catch (e) {}
+                    ch._ws = null; ch.state = 'closed';
+                    return Promise.resolve('ok');
+                };
+                live.add(ch);
+                return ch;
+            }
+
+            sbClient.channel = function (name, chOpts) {
+                if (fellBack) return origChannel.apply(sbClient, arguments);   // önceden düşmüşsek doğrudan Supabase
+                return makeChannel(String(name), chOpts);
+            };
+            sbClient.removeChannel = function (ch) {
+                if (ch && ch._cf) return ch.unsubscribe();
+                return origRemove(ch);
+            };
+            sbClient.removeAllChannels = function () {
+                Array.from(live).forEach((ch) => { try { ch.unsubscribe(); } catch (e) {} });
+                return origRemoveAll ? origRemoveAll() : Promise.resolve([]);
+            };
+            // Sekme görünür olunca kopmuş bağlantılar hemen yeniden denensin.
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState !== 'visible') return;
+                live.forEach((ch) => { if (!ch._ws && !ch._closed && !ch._sb) ch._tries = Math.min(ch._tries, 1); });
+            });
+            return {
+                get fellBack() { return fellBack; },
+                uninstall() { sbClient.channel = origChannel; sbClient.removeChannel = origRemove; if (origRemoveAll) sbClient.removeAllChannels = origRemoveAll; },
+            };
+        }
+        const CF_RT_URL = 'wss://rt.oturika.com/ws';
+        const CF_RT_DEFAULT = false;
+        window.__cfrt = null;
+        (function () {
+            let on = CF_RT_DEFAULT;
+            try {
+                const q = new URLSearchParams(location.search).get('cf');
+                if (q === '1') localStorage.setItem('ob_cf', '1');
+                if (q === '0') localStorage.setItem('ob_cf', '0');
+                const v = localStorage.getItem('ob_cf');
+                if (v === '1') on = true; else if (v === '0') on = false;
+            } catch (e) {}
+            if (!on || !sbClient || !window.WebSocket) return;
+            try {
+                window.__cfrt = installCfRealtime(sbClient, {
+                    url: CF_RT_URL, clientId: CLIENT_ID,
+                    // Jeton yalnızca e-postayla giriş yapmış (yönetici) oturumda ve yalnızca yönetici kanalı için gönderilir.
+                    getToken: async (name) => {
+                        if (name !== 'private_oturbenimle_mod') return null;
+                        const { data } = await sbClient.auth.getSession();
+                        const s = data && data.session;
+                        return (s && s.user && !s.user.is_anonymous && s.user.email) ? s.access_token : null;
+                    },
+                    onFallback: (n) => { try { console.warn('[cf-rt] Cloudflare yok, Supabase kullanılıyor:', n); } catch (e) {} },
+                });
+            } catch (e) { window.__cfrt = null; }
+        })();
         let lastChatSentAt = 0;
         let chatTimes = [], chatCooldownUntil = 0, blockedTimes = [];
 
