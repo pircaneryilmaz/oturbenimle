@@ -658,6 +658,10 @@ twq('config','rkuxo');
                 <button type="button" id="btn-auto-match" class="pixel-btn w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold pixel-title text-xs sm:text-sm tracking-wide">
                     🔥 Kamp Ateşine Katıl
                 </button>
+                <div id="empty-hint" class="hidden w-full bg-amber-900/30 border border-amber-600/50 rounded px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <span id="empty-hint-text" class="text-[11px] text-amber-100"></span>
+                    <button type="button" id="btn-empty-hint" class="pixel-btn shrink-0 bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-bold">Oraya geç</button>
+                </div>
                 <p class="text-[11px] text-slate-400 text-center">🔒 Sohbetler kaydedilmez; çıkış yaptığınızda oturumunuz silinir. Son mesajlar şikâyet olursa incelenebilsin diye en çok 15 dakika tutulur; yalnızca şikâyet edilenler saklanır.</p>
             </div>
 
@@ -5057,6 +5061,67 @@ twq('config','rkuxo');
                 });
                 grid.appendChild(card);
             });
+            try { updateEmptyHint(); } catch (e) {}
+        }
+
+        // ---- Boş oda uyarısı: seçilen ortam boşken kalabalık ortamı öner (lobide ve odanın içinde) ----
+        const THEME_AT = { campfire: '🔥 Kamp Ateşinde', club: '🪩 Gece Kulübünde', beach: '🌊 Sahilde', cafe: '☕ Kafede' };
+        const themeCount = (tid) => Object.values(activeUsersMap).filter((u) => u && u.theme === tid).length;
+        function busiestOther(tid) {
+            let best = null, n = 0;
+            ['campfire', 'club', 'beach', 'cafe'].forEach((x) => { if (x !== tid) { const c = themeCount(x); if (c > n) { best = x; n = c; } } });
+            return best ? { id: best, n } : null;
+        }
+        function goToTheme(tid) {
+            const lobby = document.getElementById('lobby-modal');
+            if (lobby.classList.contains('hidden')) document.getElementById('btn-open-lobby').click();
+            setTimeout(() => {
+                const card = [...document.querySelectorAll('#theme-grid > button')].find((c) => c.textContent.includes(THEMES[tid].name));
+                if (card) card.click();
+                setTimeout(() => document.getElementById('btn-auto-match').click(), 60);
+            }, 60);
+        }
+        function updateEmptyHint() {
+            const box = document.getElementById('empty-hint');
+            if (!box) return;
+            const sel = state.theme, best = busiestOther(sel);
+            if (themeCount(sel) <= 1 && best && best.n >= 3) {
+                document.getElementById('empty-hint-text').textContent = `${THEMES[sel].name} şu an boş. ${THEME_AT[best.id]} ${best.n} kişi var.`;
+                box.dataset.to = best.id;
+                box.classList.remove('hidden');
+            } else box.classList.add('hidden');
+        }
+        document.getElementById('btn-empty-hint').addEventListener('click', () => {
+            const to = document.getElementById('empty-hint').dataset.to;
+            if (to && THEMES[to]) goToTheme(to);
+        });
+        // Odanın içinde 20 sn tek başınaysan ve başka ortam kalabalıksa küçük bir öneri çıkar (oda başına bir kez)
+        const aloneHint = { since: 0, shownFor: '', el: null, last: 0 };
+        function tickAloneHint() {
+            const now = Date.now();
+            if (now - aloneHint.last < 3000) return;
+            aloneHint.last = now;
+            const inLobby = !document.getElementById('lobby-modal').classList.contains('hidden');
+            const multi = ((state.theme === 'campfire' && !state.cfPrivateMode) || state.theme === 'club' || state.beachMulti) && openWorldChannel && !inLobby;
+            const key = state.theme + ':' + (state.roomShard || 0);
+            let others = 0;
+            if (multi) { try { others = Object.keys(openWorldChannel.presenceState() || {}).filter((k) => k !== CLIENT_ID).length; } catch (e) { others = 1; } }
+            if (!multi || others > 0) { aloneHint.since = 0; if (aloneHint.el && (!multi || others > 0)) { aloneHint.el.remove(); aloneHint.el = null; } return; }
+            if (!aloneHint.since) aloneHint.since = now;
+            if (now - aloneHint.since < 20000 || aloneHint.shownFor === key || aloneHint.el) return;
+            const best = busiestOther(state.theme);
+            if (!best || best.n < 3) return;
+            aloneHint.shownFor = key;
+            const el = document.createElement('div');
+            el.style.cssText = 'position:fixed;left:8px;top:56px;z-index:30;max-width:min(80vw,280px);background:rgba(69,26,3,.95);border:1px solid #d97706;border-radius:8px;padding:8px 10px;color:#fef3c7;font-size:12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 18px rgba(0,0,0,.4)';
+            const t = document.createElement('div'); t.textContent = `Bu oda şu an boş. ${THEME_AT[best.id]} ${best.n} kişi var.`;
+            const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px';
+            const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Oraya geç'; go.style.cssText = 'background:#d97706;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-weight:700;font-size:12px;cursor:pointer';
+            const no = document.createElement('button'); no.type = 'button'; no.textContent = 'Burada kal'; no.style.cssText = 'background:transparent;color:#fde68a;border:1px solid #92400e;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer';
+            go.addEventListener('click', () => { el.remove(); aloneHint.el = null; goToTheme(best.id); });
+            no.addEventListener('click', () => { el.remove(); aloneHint.el = null; });
+            row.append(go, no); el.append(t, row);
+            document.body.appendChild(el); aloneHint.el = el;
         }
 
         function updateGenderButtons() {
@@ -6343,6 +6408,7 @@ twq('config','rkuxo');
             tickWildlife(dt, t);
             try { tickMovie(); } catch (e) {}
             try { tickClubMusic(); tickClubStage(); } catch (e) {}
+            try { tickAloneHint(); } catch (e) {}
             if (typeof tickBeachExtras === 'function') tickBeachExtras(dt, t);
             try { updateOwSitButton(false); } catch (e) {}
             try { beachPairTick(dt); } catch (e) {}
